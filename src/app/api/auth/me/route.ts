@@ -2,13 +2,14 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { auth, PUBLIC_USER_FIELDS } from "@/lib/auth";
+import { devAuthEmail } from "@/lib/devAuth";
 
 /** The signed-in account, or { user: null }. */
 export async function GET() {
   const { userId, isAdmin } = await auth();
   if (!userId) return NextResponse.json({ user: null }, { headers: { "Cache-Control": "no-store" } });
   const user = await prisma.user.findUnique({ where: { id: userId }, select: PUBLIC_USER_FIELDS });
-  return NextResponse.json({ user: user && { ...user, isAdmin } }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ user: user && { ...user, isAdmin }, devBypass: !!devAuthEmail() }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /** Update the display name and/or saved appearance. */

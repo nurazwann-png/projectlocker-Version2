@@ -4,6 +4,7 @@ import { promisify } from "util";
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { devAuthEmail } from "@/lib/devAuth";
 import { createSessionToken, verifySessionToken, SESSION_COOKIE, SESSION_MAX_AGE } from "@/lib/sessionToken";
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
@@ -39,6 +40,11 @@ export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 /** The signed-in user for this request, read from the session cookie. */
 export async function auth(): Promise<{ userId: string | null; isAdmin: boolean }> {
+  const devEmail = devAuthEmail();
+  if (devEmail) {
+    const user = await prisma.user.findUnique({ where: { email: devEmail }, select: { id: true, email: true } });
+    if (user) return { userId: user.id, isAdmin: isAdminEmail(user.email) };
+  }
   const claims = verifySessionToken((await cookies()).get(SESSION_COOKIE)?.value);
   if (!claims) return { userId: null, isAdmin: false };
   // Check the account still exists and the session hasn't been revoked.

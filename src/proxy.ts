@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/sessionToken";
+import { devAuthEmail } from "@/lib/devAuth";
 
 // Pages a signed-out visitor is sent to /sign-in from. API routes check the
 // session themselves and answer 401, so they aren't listed here.
@@ -23,7 +24,8 @@ export default function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const signedIn = !!verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
+  // Local dev with DEV_AUTH_AS set counts as signed in (never in production).
+  const signedIn = !!devAuthEmail() || !!verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
 
   if (!signedIn && PROTECTED_PAGES.some((re) => re.test(pathname))) {
     const signIn = new URL("/sign-in", request.url);

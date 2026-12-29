@@ -26,12 +26,14 @@ const SessionContext = createContext<SessionValue | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [isLoaded, setLoaded] = useState(false);
   const [user, setUser] = useState<SessionUser | null>(null);
+  const [devBypass, setDevBypass] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store", credentials: "include" });
       const body = res.ok ? await res.json() : { user: null };
       setUser(body.user ?? null);
+      setDevBypass(!!body.devBypass);
     } catch {
       setUser(null);
     } finally {
@@ -62,7 +64,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () => ({ isLoaded, isSignedIn: !!user, user, refresh, signOut, updateUser }),
     [isLoaded, user, refresh, signOut, updateUser],
   );
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  return (
+    <SessionContext.Provider value={value}>
+      {children}
+      {devBypass && (
+        <div role="status" style={{ position: "fixed", left: 12, bottom: 12, zIndex: 9999, padding: "6px 10px", borderRadius: 8, background: "#f59e0b", color: "#1f1300", font: "600 12px system-ui, sans-serif", boxShadow: "0 4px 14px rgba(0,0,0,.2)", pointerEvents: "none" }}>
+          DEV · log masuk dimatikan ({user?.email ?? "akaun tidak dijumpai"})
+        </div>
+      )}
+    </SessionContext.Provider>
+  );
 }
 
 export function useSession(): SessionValue {
