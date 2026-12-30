@@ -1,5 +1,6 @@
 "use client";
 
+import HeroShowcase from "@/components/HeroShowcase";
 import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import Link from "next/link";
 import AccountMenu from "@/components/AccountMenu";
@@ -313,7 +314,8 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <aside className="v-rise" style={{ animationDelay: "420ms" }}>
+          <aside className="v-rise v-hero-aside" style={{ animationDelay: "420ms" }}>
+            {hydrated && hasProjects && <HeroShowcase projects={projects} onOpen={setDetailProject} />}
             <div className="v-stats v-hud">
               {([[projects.length, "stat.projects"], [uniqueTechCount, "stat.tech"], [liveCount, "stat.live"]] as const).map(([n, label]) => (
                 <div key={label} className="v-stat">
