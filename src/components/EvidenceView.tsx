@@ -6,7 +6,8 @@ import { formatBytes, isImage, isVideo, type AchievementData, type AchievementFi
 import { useT, type TKey } from "@/lib/i18n";
 import { FileBadge } from "./AchievementForm";
 import CurvedCarousel from "./CurvedCarousel";
-import { IArrowUpRight, ICheck, IEdit, IFile, IX } from "./icons";
+import FilterSelect from "./FilterSelect";
+import { IArrowUpRight, ICheck, IEdit, IFile, IFolder, ITrophy, IX } from "./icons";
 
 type Evidence = AchievementData & { projectTitle: string };
 type Item = { file: AchievementFileData & { id: string }; ach: Evidence };
@@ -67,13 +68,13 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
 
   // Achievements that have evidence (within the chosen project), for the achievement chips
   const awards = useMemo(() => {
-    const m = new Map<string, { id: string; title: string; award: string; level: string; year: number; count: number }>();
+    const m = new Map<string, { id: string; title: string; award: string; level: string; year: number; projectTitle: string; count: number }>();
     inProject.forEach((i) => {
-      const a = m.get(i.ach.id) ?? { id: i.ach.id, title: i.ach.title, award: i.ach.award, level: i.ach.level, year: i.ach.year, count: 0 };
+      const a = m.get(i.ach.id) ?? { id: i.ach.id, title: i.ach.title, award: i.ach.award, level: i.ach.level, year: i.ach.year, projectTitle: i.ach.projectTitle, count: 0 };
       a.count += 1;
       m.set(a.id, a);
     });
-    return [...m.values()];
+    return [...m.values()].sort((a, b) => a.projectTitle.localeCompare(b.projectTitle) || b.year - a.year);
   }, [inProject]);
 
   const items = useMemo(() => inProject.filter((i) => !award || i.ach.id === award), [inProject, award]);
@@ -184,35 +185,46 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
 
   return (
     <div className="ev-wrap">
-      {projects.length > 1 && (
-        <div className="ev-projects" role="group" aria-label={t("ev.project")}>
-          <button type="button" aria-pressed={!project} onClick={() => setProject("")}>{t("ev.allProjects")} <span className="v-mono">{all.length}</span></button>
-          {projects.map((p) => (
-            <button key={p.id} type="button" aria-pressed={project === p.id} onClick={() => setProject(p.id)}>{p.title} <span className="v-mono">{p.count}</span></button>
-          ))}
-        </div>
-      )}
-
-      {awards.length > 1 && (
-        <div className="ev-awards" role="group" aria-label={t("ev.awards")}>
-          <button type="button" aria-pressed={!award} onClick={() => setAward("")}>{t("ev.allAwards")}</button>
-          {awards.map((a) => (
-            <button key={a.id} type="button" aria-pressed={award === a.id} onClick={() => setAward(a.id)} title={`${a.title} · ${a.level} ${a.year}`}>
-              <span className={`ev-medal is-${a.level.toLowerCase()}`} aria-hidden />
-              <span className="ev-award-name">{a.title}</span>
-              <span className="ev-award-tag">{a.award} · {a.level}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
       <div className="ev-toolbar">
+        <div className="ev-filters">
+          {projects.length > 1 && (
+            <FilterSelect
+              icon={<IFolder />}
+              allLabel={t("ev.allProjects")}
+              value={project}
+              onChange={setProject}
+              options={projects.map((p) => ({ value: p.id, label: p.title, count: p.count }))}
+              searchLabel={t("ev.searchProject")}
+              emptyLabel={t("ev.noMatch")}
+              clearLabel={t("ev.clearFilter")}
+            />
+          )}
+          {awards.length > 1 && (
+            <FilterSelect
+              icon={<ITrophy />}
+              allLabel={t("ev.allAwards")}
+              value={award}
+              onChange={setAward}
+              options={awards.map((a) => ({
+                value: a.id,
+                label: a.title,
+                sub: `${a.award} · ${a.level} ${a.year}`,
+                count: a.count,
+                group: project ? undefined : a.projectTitle,
+                mark: <span className={`ev-medal is-${a.level.toLowerCase()}`} />,
+              }))}
+              searchLabel={t("ev.searchAward")}
+              emptyLabel={t("ev.noMatch")}
+              clearLabel={t("ev.clearFilter")}
+            />
+          )}
         <div className="ev-kinds" role="group" aria-label={t("ev.filter")}>
           {KINDS.map((k) => (
             <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} disabled={k !== "all" && counts[k] === 0}>
               {t(`ev.kind.${k}` as TKey)} <span className="v-mono">{counts[k]}</span>
             </button>
           ))}
+        </div>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
         {media.length > 0 && (
