@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { del } from "@vercel/blob";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { userId } = await auth();
@@ -27,6 +28,12 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   if (!existing || existing.userId !== userId)
     return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  await prisma.project.delete({ where: { id } });
+  // Achievements belong to the project: remove them and their stored files too.
+  const files = await prisma.achievementFile.findMany({ where: { achievement: { projectId: id } }, select: { url: true } });
+  await prisma.$transaction([
+    prisma.achievement.deleteMany({ where: { projectId: id } }),
+    prisma.project.delete({ where: { id } }),
+  ]);
+  if (files.length) await del(files.map((f) => f.url)).catch(() => {});
   return new NextResponse(null, { status: 204 });
 }

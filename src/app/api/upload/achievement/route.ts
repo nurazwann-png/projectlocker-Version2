@@ -1,0 +1,34 @@
+import { NextResponse } from "next/server";
+import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
+import { auth } from "@/lib/auth";
+import { ACHIEVEMENT_FILE_TYPES, MAX_FILE_BYTES } from "@/lib/achievements";
+
+/**
+ * Issues a short-lived token so the browser can upload a certificate, slide deck
+ * or photo straight to Vercel Blob (large files never pass through this server).
+ * Uploads are limited to the signed-in user's own achievements folder.
+ */
+export async function POST(req: Request) {
+  const { userId } = await auth();
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const body = (await req.json()) as HandleUploadBody;
+  try {
+    const result = await handleUpload({
+      body,
+      request: req,
+      onBeforeGenerateToken: async (pathname) => {
+        if (!pathname.startsWith(`${userId}/achievements/`)) throw new Error("Invalid path");
+        return {
+          allowedContentTypes: Object.keys(ACHIEVEMENT_FILE_TYPES),
+          maximumSizeInBytes: MAX_FILE_BYTES,
+          addRandomSuffix: true,
+          cacheControlMaxAge: 31536000,
+        };
+      },
+    });
+    return NextResponse.json(result);
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
+  }
+}

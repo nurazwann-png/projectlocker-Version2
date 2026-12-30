@@ -96,6 +96,38 @@ model ShareLink {
   @@index([userId])
 }
 
+// An award or recognition a project received, with supporting files
+// (certificates, slides, photos). Owner-only for now.
+model Achievement {
+  id        String            @id @default(cuid())
+  userId    String
+  projectId String
+  title     String
+  award     String
+  year      Int
+  level     String
+  files     AchievementFile[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([projectId])
+  @@index([userId])
+}
+
+model AchievementFile {
+  id            String      @id @default(cuid())
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  url           String
+  pathname      String
+  name          String
+  contentType   String
+  size          Int
+  createdAt     DateTime    @default(now())
+
+  @@index([achievementId])
+}
+
 model ProjectView {
   id          String   @id @default(cuid())
   projectId   String

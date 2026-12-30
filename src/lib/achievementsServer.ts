@@ -1,0 +1,35 @@
+import "server-only";
+import { ACHIEVEMENT_FILE_TYPES, ACHIEVEMENT_LEVELS, MAX_FILE_BYTES, MAX_FILES, type AchievementFileData } from "@/lib/achievements";
+
+export type AchievementInput = { title: string; award: string; year: number; level: string; files: AchievementFileData[] };
+
+/** Checks the form fields. Files must be uploads this user made into their own achievements folder. */
+export function parseAchievement(body: Record<string, unknown>, userId: string): AchievementInput | { error: string } {
+  const title = String(body.title ?? "").trim().slice(0, 160);
+  const award = String(body.award ?? "").trim().slice(0, 80);
+  const year = Number(body.year);
+  const level = String(body.level ?? "");
+  const thisYear = new Date().getFullYear();
+
+  if (!title) return { error: "title" };
+  if (!award) return { error: "award" };
+  if (!Number.isInteger(year) || year < 1990 || year > thisYear + 1) return { error: "year" };
+  if (!(ACHIEVEMENT_LEVELS as readonly string[]).includes(level)) return { error: "level" };
+
+  const raw = Array.isArray(body.files) ? body.files : [];
+  if (raw.length > MAX_FILES) return { error: "files" };
+  const files: AchievementFileData[] = [];
+  for (const f of raw as Record<string, unknown>[]) {
+    const url = String(f?.url ?? "");
+    const pathname = String(f?.pathname ?? "");
+    const contentType = String(f?.contentType ?? "");
+    const size = Number(f?.size ?? 0);
+    let host = "";
+    try { host = new URL(url).host; } catch { return { error: "files" }; }
+    if (!host.endsWith(".public.blob.vercel-storage.com")) return { error: "files" };
+    if (!pathname.startsWith(`${userId}/achievements/`) || !url.includes(pathname)) return { error: "files" };
+    if (!ACHIEVEMENT_FILE_TYPES[contentType] || !(size > 0 && size <= MAX_FILE_BYTES)) return { error: "files" };
+    files.push({ url, pathname, contentType, size, name: String(f?.name ?? "fail").slice(0, 200) });
+  }
+  return { title, award, year, level, files };
+}

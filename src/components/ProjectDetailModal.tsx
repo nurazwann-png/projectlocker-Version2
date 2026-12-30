@@ -6,7 +6,10 @@ import StatusBadge from "./StatusBadge";
 import CommentSection from "./CommentSection";
 import Cover from "./Cover";
 import { formatDate, healthColor, healthScore, pad } from "@/lib/projectMeta";
-import { IArrowUpRight, IEdit, IEye, IGithub, ILock, IUnlock, IX } from "./icons";
+import { IArrowUpRight, IEdit, IEye, IGithub, ILock, IPlus, ITrophy, IUnlock, IX } from "./icons";
+import AchievementForm from "./AchievementForm";
+import AchievementList from "./AchievementList";
+import type { AchievementData } from "@/lib/achievements";
 import { useT } from "@/lib/i18n";
 
 interface Viewer {
@@ -81,6 +84,12 @@ export default function ProjectDetailModal({
   const [totalViews, setTotalViews] = useState(0);
   const [viewersExpanded, setViewersExpanded] = useState(false);
 
+  // Achievements (owner, in their own locker only)
+  const canManageAchievements = isOwner && !readOnly;
+  const [achievements, setAchievements] = useState<AchievementData[]>([]);
+  const [achForm, setAchForm] = useState<{ editing: AchievementData | null } | null>(null);
+  const [achListOpen, setAchListOpen] = useState(false);
+
   useEffect(() => {
     if (!project) return;
     setNotes(project.notes ?? "");
@@ -89,6 +98,7 @@ export default function ProjectDetailModal({
     setSettingPin(false); setLockAfterPin(false);
     setPinDraft(""); setPinConfirm(""); setPinConfirmError(false);
     setViewers([]); setTotalViews(0); setViewersExpanded(false);
+    setAchievements([]); setAchForm(null); setAchListOpen(false);
     onOpen?.(project.id);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project?.id]);
@@ -101,6 +111,32 @@ export default function ProjectDetailModal({
       .then((data) => { if (data) { setViewers(data.viewers); setTotalViews(data.totalViews); } })
       .catch(() => {});
   }, [project?.id, isOwner, showViewers]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!project || !canManageAchievements) return;
+    fetch(`/api/projects/${project.id}/achievements`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => { if (Array.isArray(list)) setAchievements(list); })
+      .catch(() => {});
+  }, [project?.id, canManageAchievements]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const closeAchForm = useCallback(() => setAchForm(null), []);
+  const closeAchList = useCallback(() => setAchListOpen(false), []);
+
+  function achievementSaved(saved: AchievementData) {
+    setAchievements((list) => {
+      const next = list.some((a) => a.id === saved.id) ? list.map((a) => (a.id === saved.id ? saved : a)) : [saved, ...list];
+      return next.sort((a, b) => b.year - a.year || b.createdAt.localeCompare(a.createdAt));
+    });
+    setAchForm(null);
+    setAchListOpen(true);
+  }
+
+  async function deleteAchievement(a: AchievementData) {
+    if (!window.confirm(t("ach.deleteConfirm"))) return;
+    const res = await fetch(`/api/achievements/${a.id}`, { method: "DELETE" }).catch(() => null);
+    if (res?.ok) setAchievements((list) => list.filter((x) => x.id !== a.id));
+  }
 
   const handleNotesChange = useCallback((val: string) => {
     setNotes(val);
@@ -116,7 +152,7 @@ export default function ProjectDetailModal({
 
   useEffect(() => {
     if (!project) return;
-    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".ach-layer")) onClose(); };
     window.addEventListener("keydown", handler);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -189,7 +225,7 @@ export default function ProjectDetailModal({
           </div>
           <p className="v-dossier-desc">{project.description}</p>
 
-          {(liveUrl || (!readOnly && repoUrl)) && (
+          {(liveUrl || (!readOnly && repoUrl) || canManageAchievements) && (
             <div style={{ display: "flex", gap: 8, marginTop: 22, flexWrap: "wrap" }}>
               {liveUrl && (
                 <a href={liveUrl} target="_blank" rel="noopener noreferrer" onClick={() => onView?.(project.id)} className="v-btn v-btn-primary">
@@ -200,6 +236,16 @@ export default function ProjectDetailModal({
                 <a href={repoUrl} target="_blank" rel="noopener noreferrer" onClick={() => onView?.(project.id)} className="v-btn">
                   <IGithub /> {t("detail.repo")}
                 </a>
+              )}
+              {canManageAchievements && achievements.length > 0 && (
+                <button type="button" className="v-btn" onClick={() => setAchListOpen(true)}>
+                  <ITrophy /> {t("ach.view")} <span className="ach-count">{achievements.length}</span>
+                </button>
+              )}
+              {canManageAchievements && (
+                <button type="button" className="v-btn" onClick={() => setAchForm({ editing: null })}>
+                  <IPlus /> {t("ach.add")}
+                </button>
               )}
             </div>
           )}
@@ -330,6 +376,20 @@ export default function ProjectDetailModal({
                 </div>
               )}
             </div>
+          )}
+
+          {achListOpen && (
+            <AchievementList
+              projectName={project.name}
+              items={achievements}
+              onClose={closeAchList}
+              onAdd={() => setAchForm({ editing: null })}
+              onEdit={(a) => setAchForm({ editing: a })}
+              onDelete={deleteAchievement}
+            />
+          )}
+          {achForm && (
+            <AchievementForm projectId={project.id} initial={achForm.editing} onClose={closeAchForm} onSaved={achievementSaved} />
           )}
 
           <div className="v-comments">
