@@ -33,7 +33,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ project
   } else {
     if (source === "link") source = "profile";
     const owner = await prisma.profile.findUnique({ where: { userId: project.userId }, select: { isPublic: true } });
-    if (!(await canViewProfile(userId ?? null, project.userId, false, owner?.isPublic ?? false))) return done();
+    if (!(await canViewProfile(userId ?? null, project.userId, owner?.isPublic ?? false))) return done();
   }
 
   // Who is visiting: the member, or a random id kept in a cookie for guests.

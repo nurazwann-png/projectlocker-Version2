@@ -10,14 +10,14 @@ const FIELDS = { id: true, parentId: true, authorId: true, authorName: true, bod
 
 export async function GET(_req: Request, { params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
-  const { userId, isAdmin } = await auth();
+  const { userId } = await auth();
 
   const project = await prisma.project.findUnique({ where: { id: projectId }, select: { userId: true } });
   if (!project) return NextResponse.json([], { status: 200 });
 
   const isOwner = !!userId && userId === project.userId;
 
-  if (isOwner || isAdmin) {
+  if (isOwner) {
     const comments = await prisma.comment.findMany({
       where: { projectId },
       orderBy: { createdAt: "asc" },
@@ -84,14 +84,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ project
 
 /**
  * Post a comment or reply. Only people who can see the project may comment:
- * the owner, an admin, anyone if the profile is public, members with accepted
+ * the owner, anyone if the profile is public, members with accepted
  * access, and guests who came through an open share link (token in the body).
- * Replies stay inside a thread: only the owner/admin or the thread's author may reply.
+ * Replies stay inside a thread: only the owner or the thread's author may reply.
  * Signed-in members always post under their own account name.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
-  const { userId, isAdmin } = await auth();
+  const { userId } = await auth();
   if (tooManyAttempts(`comment:${userId ?? clientIp(req)}`, 20)) {
     return NextResponse.json({ error: "Too many comments" }, { status: 429 });
   }
@@ -108,14 +108,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ project
   const isOwner = !!userId && userId === project.userId;
 
   // May this person see the project at all?
-  let allowed = isOwner || isAdmin;
+  let allowed = isOwner;
   if (!allowed && typeof token === "string" && token) {
     const link = await prisma.shareLink.findUnique({ where: { token }, select: { userId: true, status: true } });
     allowed = !!link && link.status === "active" && link.userId === project.userId;
   }
   if (!allowed) {
     const owner = await prisma.profile.findUnique({ where: { userId: project.userId }, select: { isPublic: true } });
-    allowed = await canViewProfile(userId ?? null, project.userId, false, owner?.isPublic ?? false);
+    allowed = await canViewProfile(userId ?? null, project.userId, owner?.isPublic ?? false);
   }
   if (!allowed) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
@@ -127,7 +127,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ project
     const ownThread = userId
       ? parent.authorId === userId
       : !parent.authorId && isGuestId(guestId) && parent.guestKey === guestId;
-    if (!isOwner && !isAdmin && !ownThread) {
+    if (!isOwner && !ownThread) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
   }

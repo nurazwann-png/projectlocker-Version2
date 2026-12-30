@@ -8,35 +8,10 @@ import { IArrowLeft, ILock, LockerMark } from "@/components/icons";
 import { AdminLogPanel, AnnouncementsPanel, MembersPanel, OverviewPanels } from "./AdminPanels";
 import { pad } from "@/lib/projectMeta";
 
-interface RecentComment {
-  id: string;
-  authorName: string;
-  body: string;
-  createdAt: string;
-  acknowledged: boolean;
-  projectId: string;
-  projectTitle: string;
-}
-
 interface TopProject {
   projectId: string;
   title: string;
   count: number;
-}
-
-interface TopViewedProject {
-  projectId: string;
-  title: string;
-  ownerUsername: string;
-  totalViews: number;
-}
-
-interface RecentView {
-  viewerName: string;
-  isGuest: boolean;
-  projectTitle: string;
-  ownerUsername: string;
-  createdAt: string;
 }
 
 interface StatusGroup {
@@ -50,11 +25,10 @@ interface Stats {
   totalComments: number;
   acknowledgedComments: number;
   acknowledgedRate: number;
-  recentComments: RecentComment[];
   topCommentedProjects: TopProject[];
   projectsByStatus: StatusGroup[];
-  topViewedProjects: TopViewedProject[];
-  recentViews: RecentView[];
+  /** Whole site, last 30 days: totals only */
+  siteVisits: { visits: number; visitors: number; sources: Record<string, number> };
 }
 
 function relativeTime(dateStr: string): string {
@@ -284,6 +258,8 @@ function Dashboard({ pinToken, onForbidden }: { pinToken?: string; onForbidden: 
   if (error) return <div style={{ padding: "80px 0", textAlign: "center" }}><p className="v-error" style={{ fontSize: 14 }}>{error}</p></div>;
 
   if (!stats) return null;
+  // An older server (mid-deploy) may not send these totals yet
+  const sv = stats.siteVisits ?? { visits: 0, visitors: 0, sources: {} as Record<string, number> };
 
   const rate = stats.acknowledgedRate;
 
@@ -362,61 +338,22 @@ function Dashboard({ pinToken, onForbidden }: { pinToken?: string; onForbidden: 
       </div>
 
       <section className="ax-panel">
-        <SectionHead>Project views</SectionHead>
-        {stats.topViewedProjects.length === 0 ? (
-          <p className="v-hint">No views recorded yet.</p>
-        ) : stats.topViewedProjects.map((p, i) => (
-          <div key={p.projectId} className="ax-row">
-            <span className="ax-rank">{pad(i + 1)}</span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="ax-name">{p.title}</div>
-              <div className="ax-sub" style={{ color: "var(--v-signal)" }}>@{p.ownerUsername}</div>
-            </div>
-            <span className="v-display" style={{ fontSize: 18 }}>{p.totalViews}</span>
-          </div>
-        ))}
-
-        {stats.recentViews.length > 0 && (
-          <div style={{ marginTop: 18, paddingTop: 16, borderTop: "1px solid var(--v-line)" }}>
-            <p className="v-mono" style={{ color: "var(--v-faint)", marginBottom: 6 }}>Recent activity</p>
-            {stats.recentViews.slice(0, 8).map((v, i) => (
-              <div key={i} className="ax-row">
-                <div className="ax-av" style={v.isGuest ? { background: "rgba(var(--v-ink-rgb),0.1)", color: "var(--v-muted)" } : undefined}>{v.viewerName.charAt(0).toUpperCase()}</div>
-                <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: "var(--v-muted)" }}>
-                  <span style={{ color: v.isGuest ? "var(--v-faint)" : "var(--v-text)" }}>{v.isGuest ? "Guest" : `@${v.viewerName}`}</span>
-                  {" "}viewed <b style={{ color: "var(--v-text)", fontWeight: 500 }}>{v.projectTitle}</b> by <span style={{ color: "var(--v-signal)" }}>@{v.ownerUsername}</span>
-                </span>
-                <span className="ax-sub" style={{ flexShrink: 0, marginTop: 0 }}>{relativeTime(v.createdAt)}</span>
-              </div>
+        <SectionHead>Visits · whole site · 30 days</SectionHead>
+        {sv.visits === 0 ? (
+          <p className="v-hint">No visits in the last 30 days.</p>
+        ) : (
+          <div className="ax-kpis">
+            <div><b>{sv.visitors}</b><span>visitors</span></div>
+            <div><b>{sv.visits}</b><span>visits</span></div>
+            {(["link", "community", "profile"] as const).map((k) => (
+              <div key={k}><b>{sv.sources[k] ?? 0}</b><span>{k === "link" ? "from QR / links" : k === "community" ? "from Community" : "from profiles"}</span></div>
             ))}
           </div>
         )}
+        <p className="v-hint" style={{ marginTop: 12 }}>Totals only. Who visited which project is visible to that project&apos;s owner, never to admins.</p>
       </section>
 
       <HealthSection />
-
-      <section className="ax-panel">
-        <SectionHead>Recent comments</SectionHead>
-        {stats.recentComments.length === 0 ? (
-          <p className="v-hint">No comments yet.</p>
-        ) : stats.recentComments.map((c) => (
-          <div key={c.id} className="ax-row" style={{ alignItems: "flex-start" }}>
-            <div className="ax-av">{c.authorName.charAt(0).toUpperCase()}</div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-                <span className="ax-name">{c.authorName}</span>
-                <span className="ax-sub" style={{ marginTop: 0 }}>on</span>
-                <span style={{ fontSize: 13, color: "var(--v-signal)", maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.projectTitle}</span>
-                <span className="ax-sub" style={{ marginLeft: "auto", marginTop: 0 }}>{relativeTime(c.createdAt)}</span>
-              </div>
-              <p style={{ marginTop: 4, fontSize: 13, lineHeight: 1.5, color: "var(--v-muted)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{c.body}</p>
-            </div>
-            {c.acknowledged && (
-              <span className="v-status is-live" style={{ flexShrink: 0 }}><span className="v-led" /><span>Noted</span></span>
-            )}
-          </div>
-        ))}
-      </section>
 
       <AdminLogPanel pin={pinToken} version={logVersion} />
     </div>

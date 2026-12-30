@@ -164,3 +164,34 @@ describe("comments", () => {
     expect(db.comment.findMany.mock.calls[0][0].select.guestKey).toBeUndefined(); // never sent back
   });
 });
+
+describe("admins get no access to members' private things", () => {
+  beforeEach(() => { session.userId = "admin"; session.isAdmin = true; });
+
+  it("can't open a private profile", async () => {
+    const { canViewProfile } = await import("@/lib/access");
+    expect(await canViewProfile("admin", "owner", false)).toBe(false);
+    const { GET } = await import("@/app/api/public/[username]/projects/route");
+    db.profile.findUnique.mockResolvedValue({ userId: "owner", isPublic: false });
+    const res = await GET(new Request("http://localhost/api/public/x/projects"), { params: Promise.resolve({ username: "x" }) });
+    expect(res.status).toBe(403);
+  });
+
+  it("can't read or answer comments on someone else's project", async () => {
+    const { GET, POST } = await import("@/app/api/public/comments/[projectId]/route");
+    // the database holds one comment, written by a member; the admin only gets their own
+    const all = [{ id: "c1", parentId: null, authorId: "member", body: "private chat" }];
+    db.comment.findMany.mockImplementation(async ({ where }: { where: { authorId?: string } }) =>
+      all.filter((c) => where.authorId === undefined || c.authorId === where.authorId));
+    const list = await (await GET(new Request("http://localhost/api/public/comments/p1"), ctx)).json();
+    expect(list.some((c: { body: string }) => c.body === "private chat")).toBe(false);
+    db.profile.findUnique.mockResolvedValue({ isPublic: false });
+    expect((await POST(post({ body: "hi" }), ctx)).status).toBe(403);
+  });
+
+  it("can't see who visited someone else's project", async () => {
+    const { GET } = await import("@/app/api/projects/[id]/views/route");
+    const res = await GET(new Request("http://localhost/api/projects/p1/views"), { params: Promise.resolve({ id: "p1" }) });
+    expect(res.status).toBe(403);
+  });
+});

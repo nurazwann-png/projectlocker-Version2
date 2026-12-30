@@ -6,11 +6,11 @@ import { dailyVisitors, VISIT_SOURCES } from "@/lib/popularity";
 /** Visit details for one project. Only its owner (or an admin) may see them. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { userId, isAdmin } = await auth();
+  const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const project = await prisma.project.findUnique({ where: { id }, select: { userId: true } });
-  if (!project || (project.userId !== userId && !isAdmin)) {
+  if (!project || !userId || project.userId !== userId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

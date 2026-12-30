@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 
 export async function PATCH(_req: Request, { params }: { params: Promise<{ commentId: string }> }) {
   const { commentId } = await params;
-  const { userId, isAdmin } = await auth();
+  const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const comment = await prisma.comment.findUnique({
@@ -18,7 +18,7 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ comme
     select: { userId: true },
   });
   const isOwner = project?.userId === userId;
-  if (!isOwner && !isAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!isOwner) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const newAcknowledged = !comment.acknowledged;
   const updated = await prisma.comment.update({

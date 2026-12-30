@@ -7,7 +7,7 @@ type Params = { params: Promise<{ commentId: string }> };
 // PATCH — edit comment body (author only)
 export async function PATCH(req: Request, { params }: Params) {
   const { commentId } = await params;
-  const { userId, isAdmin } = await auth();
+  const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const comment = await prisma.comment.findUnique({
@@ -31,7 +31,7 @@ export async function PATCH(req: Request, { params }: Params) {
 // DELETE — author, project owner, or admin
 export async function DELETE(_req: Request, { params }: Params) {
   const { commentId } = await params;
-  const { userId, isAdmin } = await auth();
+  const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const comment = await prisma.comment.findUnique({
@@ -47,7 +47,7 @@ export async function DELETE(_req: Request, { params }: Params) {
 
   const isAuthor = comment.authorId === userId;
   const isOwner = project?.userId === userId;
-  if (!isAuthor && !isOwner && !isAdmin)
+  if (!isAuthor && !isOwner)
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   // Delete replies first, then the comment itself

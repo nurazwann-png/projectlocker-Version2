@@ -31,7 +31,6 @@ export interface PortfolioData {
   displayName: string | null;
   handle: string | null;
   ownerId?: string;
-  viewerIsAdmin?: boolean;
   /** Achievements the owner made public, with their files. */
   evidence?: Evidence[];
   preferredView: ViewMode;
@@ -377,8 +376,6 @@ function Ready({ data, path, banner, viewerId, onView, onProjectOpen }: {
         onNotesChange={() => {}}
         readOnly
         isOwner={!!viewerId && viewerId === data.ownerId}
-        isAdmin={!!data.viewerIsAdmin}
-        showViewers={!!data.viewerIsAdmin}
         onView={onView}
       />
     </Shell>

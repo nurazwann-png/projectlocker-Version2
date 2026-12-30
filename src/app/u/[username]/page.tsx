@@ -25,7 +25,7 @@ export default function OwnerPortfolioPage({ params }: { params: Promise<{ usern
         if (!pRes.ok || !prRes.ok) return setState({ kind: "message", title: "px.private", sub: "ar.privateSub", access: username });
         const p = await pRes.json();
         setIsPublic(p.isPublic === true);
-        setState({ kind: "ready", data: toPortfolio(p, await prRes.json(), { ownerId: p.ownerId, viewerIsAdmin: p.viewerIsAdmin, evidence: evRes.ok ? await evRes.json() : [] }) });
+        setState({ kind: "ready", data: toPortfolio(p, await prRes.json(), { ownerId: p.ownerId, evidence: evRes.ok ? await evRes.json() : [] }) });
       } catch {
         setState({ kind: "message", title: "px.private", sub: "px.privateSub" });
       }
