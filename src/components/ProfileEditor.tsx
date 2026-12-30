@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import ProfileVisibility from "./ProfileVisibility";
 import type { ProfileData, ProfileLinks, UsernameResult } from "@/hooks/useProfile";
 import { useT, type TKey } from "@/lib/i18n";
 import { monogram } from "@/lib/projectMeta";
@@ -154,6 +155,8 @@ export default function ProfileEditor({ open, onClose, profile, displayName, mod
               ? <span className="v-hint">{t("pe.errSignin")}</span>
               : handleError ? <span className="v-error">{t(handleError)}</span> : <span className="v-hint">{t("pe.usernameHint")}</span>}
           </div>
+
+          {mode === "cloud" && <ProfileVisibility />}
 
           <div className="v-field">
             <span className="v-label">{t("pe.links")}</span>

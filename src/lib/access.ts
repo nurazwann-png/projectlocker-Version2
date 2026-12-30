@@ -12,9 +12,9 @@ export function retryAt(row: { status: string; decidedAt: Date | null } | null, 
   return at > now ? at : null;
 }
 
-/** Owner, admin, or someone whose access request the owner accepted. */
-export async function canViewProfile(viewerId: string | null, ownerId: string, isAdmin: boolean): Promise<boolean> {
-  if (isAdmin || (viewerId && viewerId === ownerId)) return true;
+/** Anyone for a public profile; otherwise the owner, an admin, or someone whose access request was accepted. */
+export async function canViewProfile(viewerId: string | null, ownerId: string, isAdmin: boolean, isPublic = false): Promise<boolean> {
+  if (isPublic || isAdmin || (viewerId && viewerId === ownerId)) return true;
   if (!viewerId) return false;
   const row = await prisma.accessRequest.findUnique({
     where: { requesterId_ownerId: { requesterId: viewerId, ownerId } },

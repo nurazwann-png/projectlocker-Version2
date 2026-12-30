@@ -4,11 +4,17 @@ import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useSession } from "@/lib/session";
 import ThemePicker from "@/components/ThemePicker";
-import { IArrowLeft, IArrowUpRight, ILock, ISearch, LockerMark } from "@/components/icons";
+import { IArrowLeft, IArrowUpRight, IGlobe, ILock, ISearch, LockerMark } from "@/components/icons";
 import { monogram, pad } from "@/lib/projectMeta";
+import { useT, type TKey } from "@/lib/i18n";
+
+type Access = "self" | "public" | "accepted" | "pending" | "private";
 
 interface CommunityProfile {
   username: string;
+  name: string | null;
+  isPublic: boolean;
+  access: Access;
   bio: string | null;
   avatarUrl: string | null;
   projectCount: number;
@@ -25,6 +31,12 @@ const CX_CSS = `
 .cx-cta { margin-top: auto; padding-top: 18px; display: inline-flex; align-items: center; gap: 6px; font: 500 12.5px var(--v-sans); color: var(--v-signal); }
 .cx-cta svg { width: 13px; height: 13px; transition: transform .3s var(--v-ease); }
 .cx-card:hover .cx-cta svg { transform: translate(2px, -2px); }
+.cx-vis { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; padding: 3px 9px; border-radius: 99px; font: 600 11px var(--v-sans); letter-spacing: .02em; width: fit-content; }
+.cx-vis svg { width: 12px; height: 12px; }
+.cx-vis.is-public { color: #047857; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); }
+.cx-vis.is-private { color: var(--v-muted); background: rgba(var(--v-c1-rgb),0.06); border: 1px solid var(--v-line-2); }
+.cx-handle { font: 500 12.5px var(--v-mono); color: var(--v-faint); margin-top: 2px; }
+.cx-cta.is-wait { color: var(--v-muted); }
 .cx-hero { padding: clamp(48px, 8vw, 96px) 0 36px; text-align: center; }
 .cx-title { font-family: var(--v-display); font-weight: 500; font-size: clamp(34px, 6vw, 76px); line-height: 1; letter-spacing: -0.055em; margin-top: 18px; }
 .cx-search { max-width: 560px; margin: 0 auto 36px; }
@@ -68,7 +80,16 @@ function Shell({ children, right }: { children: React.ReactNode; right?: React.R
   );
 }
 
+const CTA: Record<Access, TKey> = {
+  self: "cx.you",
+  public: "cx.view",
+  accepted: "cx.access",
+  pending: "cx.pending",
+  private: "cx.request",
+};
+
 export default function CommunityPage() {
+  const t = useT();
   const { isSignedIn, isLoaded } = useSession();
   const [profiles, setProfiles] = useState<CommunityProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -88,7 +109,7 @@ export default function CommunityPage() {
   const filtered = useMemo(() => {
     if (!query.trim()) return profiles;
     const q = query.toLowerCase();
-    return profiles.filter((p) => p.username?.toLowerCase().includes(q) || p.bio?.toLowerCase().includes(q));
+    return profiles.filter((p) => p.username?.toLowerCase().includes(q) || p.name?.toLowerCase().includes(q) || p.bio?.toLowerCase().includes(q));
   }, [profiles, query]);
 
   const homeLink = <Link href="/landing" className="v-btn v-btn-sm v-btn-quiet"><IArrowLeft /> <span className="v-hide-xs">Home</span></Link>;
@@ -175,9 +196,15 @@ export default function CommunityPage() {
                   </div>
                   <span className="v-chip" style={{ paddingRight: 10 }}>{pad(p.projectCount)} project{p.projectCount !== 1 ? "s" : ""}</span>
                 </div>
-                <div className="cx-name">@{p.username}</div>
+                <div className="cx-name">{p.name || `@${p.username}`}</div>
+                {p.name && <div className="cx-handle">@{p.username}</div>}
+                <span className={`cx-vis ${p.isPublic ? "is-public" : "is-private"}`}>
+                  {p.isPublic ? <IGlobe /> : <ILock />} {t(p.isPublic ? "cx.public" : "cx.private")}
+                </span>
                 {p.bio && <p className="cx-bio">{p.bio}</p>}
-                <span className="cx-cta">View portfolio <IArrowUpRight /></span>
+                <span className={`cx-cta${p.access === "pending" ? " is-wait" : ""}`}>
+                  {p.access === "private" && <ILock />}{t(CTA[p.access])}{p.access !== "pending" && p.access !== "private" && <IArrowUpRight />}
+                </span>
               </Link>
             ))}
           </div>

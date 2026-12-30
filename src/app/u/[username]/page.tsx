@@ -9,6 +9,7 @@ export default function OwnerPortfolioPage({ params }: { params: Promise<{ usern
   const { username } = use(params);
   const { user, isLoaded } = useSession();
   const [state, setState] = useState<PortfolioState>({ kind: "loading" });
+  const [isPublic, setIsPublic] = useState(false);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -22,6 +23,7 @@ export default function OwnerPortfolioPage({ params }: { params: Promise<{ usern
         if (pRes.status === 404) return setState({ kind: "message", title: "px.notFound", sub: "px.privateSub" });
         if (!pRes.ok || !prRes.ok) return setState({ kind: "message", title: "px.private", sub: "ar.privateSub", access: username });
         const p = await pRes.json();
+        setIsPublic(p.isPublic === true);
         setState({ kind: "ready", data: toPortfolio(p, await prRes.json(), { ownerId: p.ownerId, viewerIsAdmin: p.viewerIsAdmin, evidence: evRes.ok ? await evRes.json() : [] }) });
       } catch {
         setState({ kind: "message", title: "px.private", sub: "px.privateSub" });
@@ -30,5 +32,6 @@ export default function OwnerPortfolioPage({ params }: { params: Promise<{ usern
   }, [username, isLoaded]);
 
   const isOwner = state.kind === "ready" && !!user && state.data.ownerId === user.id;
-  return <PortfolioView state={state} path={`/ u / ${username}`} banner={isOwner || state.kind !== "ready" ? "owner" : "shared"} viewerId={user?.id} />;
+  const banner = isOwner || state.kind !== "ready" ? "owner" : isPublic ? "public" : "shared";
+  return <PortfolioView state={state} path={`/ u / ${username}`} banner={banner} viewerId={user?.id} />;
 }

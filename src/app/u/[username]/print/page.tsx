@@ -18,7 +18,7 @@ type Status = "loading" | "denied" | "ready";
 export default function PrintPortfolioPage({ params }: { params: Promise<{ username: string }> }) {
   const { username } = use(params);
   const t = useT();
-  const { isLoaded } = useSession();
+  const { isLoaded, user } = useSession();
   const [status, setStatus] = useState<Status>("loading");
   const [data, setData] = useState<PortfolioData | null>(null);
   const [evidence, setEvidence] = useState<Evidence[]>([]);
@@ -36,6 +36,8 @@ export default function PrintPortfolioPage({ params }: { params: Promise<{ usern
         ]);
         if (!pRes.ok || !prRes.ok) return setStatus("denied");
         const p = await pRes.json();
+        // Only the owner prints their own portfolio (achievements come from the signed-in account).
+        if (!user || p.ownerId !== user.id) return setStatus("denied");
         setData(toPortfolio(p, await prRes.json(), { ownerId: p.ownerId }));
         setEvidence(evRes.ok ? await evRes.json() : []);
         setStatus("ready");
@@ -43,7 +45,7 @@ export default function PrintPortfolioPage({ params }: { params: Promise<{ usern
         setStatus("denied");
       }
     })();
-  }, [username, isLoaded]);
+  }, [username, isLoaded, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const byProject = useMemo(() => {
     const m = new Map<string, Evidence[]>();

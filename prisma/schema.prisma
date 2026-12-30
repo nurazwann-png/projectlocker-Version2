@@ -55,6 +55,8 @@ model Profile {
   skills          Json?
   notesPin        String?
   preferredView   String?  @default("grid")
+  /// Public: anyone can open /u/<username>. Private (default): owner, admins and accepted access requests only.
+  isPublic        Boolean  @default(false)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 }

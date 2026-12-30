@@ -8,10 +8,10 @@ import { loadPublicProjects } from "@/lib/portfolio";
 export async function GET(_req: Request, { params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
   const { userId: viewerUserId, isAdmin } = await auth();
-  const owner = await prisma.profile.findUnique({ where: { username }, select: { userId: true } });
+  const owner = await prisma.profile.findUnique({ where: { username }, select: { userId: true, isPublic: true } });
   if (!owner) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  if (!(await canViewProfile(viewerUserId, owner.userId, isAdmin))) {
+  if (!(await canViewProfile(viewerUserId, owner.userId, isAdmin, owner.isPublic))) {
     return NextResponse.json({ error: "private" }, { status: 403 });
   }
 

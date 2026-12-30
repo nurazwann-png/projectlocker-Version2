@@ -134,7 +134,7 @@ function Shell({ path, children }: { path: string; children: ReactNode }) {
 export default function PortfolioView({ state, path, banner, viewerId, onView, onProjectOpen }: {
   state: PortfolioState;
   path: string;
-  banner: "owner" | "shared";
+  banner: "owner" | "shared" | "public";
   viewerId?: string | null;
   onView?: (projectId: string) => void;
   /** A visitor opened a project's details (for share-link analytics). */
@@ -176,7 +176,7 @@ export default function PortfolioView({ state, path, banner, viewerId, onView, o
 }
 
 function Ready({ data, path, banner, viewerId, onView, onProjectOpen }: {
-  data: PortfolioData; path: string; banner: "owner" | "shared"; viewerId?: string | null; onView?: (id: string) => void; onProjectOpen?: (id: string) => void;
+  data: PortfolioData; path: string; banner: "owner" | "shared" | "public"; viewerId?: string | null; onView?: (id: string) => void; onProjectOpen?: (id: string) => void;
 }) {
   const t = useT();
   const { profile, projects } = data;
@@ -237,7 +237,7 @@ function Ready({ data, path, banner, viewerId, onView, onProjectOpen }: {
         <div className="v-wrap px-banner">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}>
             <IEye style={{ width: 13, height: 13, color: "var(--v-signal)", flexShrink: 0 }} />
-            {banner === "owner" ? t("px.ownerPreview") : <>{t("px.shared")} · {t("px.readOnly")}</>}
+            {banner === "owner" ? t("px.ownerPreview") : <>{banner === "public" ? t("pv.publicBanner") : t("px.shared")} · {t("px.readOnly")}</>}
           </span>
           {banner === "owner" && data.handle && (
             <Link href={`/u/${data.handle}/print`} className="v-btn v-btn-sm"><IDownload /> {t("pdf.export")}</Link>

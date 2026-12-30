@@ -10,7 +10,7 @@ const db = vi.hoisted(() => {
     achievementFile: { aggregate: fn(), findMany: fn(), count: fn() },
     shareLink: { findUnique: fn(), update: fn(), count: fn() },
     shareView: { create: fn(), deleteMany: fn() },
-    profile: { findUnique: fn(), findMany: fn() },
+    profile: { findUnique: fn(), findMany: fn(), upsert: fn() },
     accessRequest: { findUnique: fn(), upsert: fn(), update: fn(), delete: fn(), findMany: fn() },
     errorLog: { create: fn(), findFirst: fn(), update: fn(), count: fn(), deleteMany: fn() },
     maintenanceRun: { findFirst: fn(), create: fn() },
@@ -253,5 +253,52 @@ describe("access requests", () => {
     mail.sent = [];
     expect((await (await PATCH(req("reject"), p)).json()).status).toBe("rejected");
     expect(mail.sent).toHaveLength(0);
+  });
+});
+
+describe("public and private profiles", () => {
+  const params = { params: Promise.resolve({ username: "owner" }) };
+
+  it("anyone, even signed out, can open a public profile; a private one stays closed", async () => {
+    const { GET } = await import("@/app/api/public/[username]/profile/route");
+    db.profile.findUnique.mockResolvedValue({ userId: "owner1", isPublic: true });
+    const open = await GET(new Request("http://localhost/x"), params);
+    expect(open.status).toBe(200);
+    expect((await open.json()).isPublic).toBe(true);
+
+    db.profile.findUnique.mockResolvedValue({ userId: "owner1", isPublic: false });
+    db.accessRequest.findUnique.mockResolvedValue(null);
+    expect((await GET(new Request("http://localhost/x"), params)).status).toBe(403);
+  });
+
+  it("saves the Public switch, and only as true/false", async () => {
+    const { PUT } = await import("@/app/api/profile/route");
+    session.userId = "owner1";
+    const put = (body: unknown) => new Request("http://localhost/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    expect((await PUT(put({ isPublic: "yes" }))).status).toBe(400);
+    db.profile.upsert.mockResolvedValue({ isPublic: true });
+    expect((await PUT(put({ isPublic: true }))).status).toBe(200);
+    expect(db.profile.upsert.mock.calls[0][0].update).toEqual({ isPublic: true });
+  });
+
+  it("community shows each member as public or private, with what the viewer can do", async () => {
+    const { GET } = await import("@/app/api/community/route");
+    expect((await GET()).status).toBe(401);
+    session.userId = "me";
+    db.profile.findMany.mockResolvedValue([
+      { userId: "me", username: "me", bio: null, avatarUrl: null, isPublic: false },
+      { userId: "a", username: "pub", bio: null, avatarUrl: null, isPublic: true },
+      { userId: "b", username: "closed", bio: null, avatarUrl: null, isPublic: false },
+      { userId: "c", username: "asked", bio: null, avatarUrl: null, isPublic: false },
+      { userId: "d", username: "friend", bio: null, avatarUrl: null, isPublic: false },
+    ]);
+    db.project.count.mockResolvedValue(0);
+    db.user.findMany.mockResolvedValue([{ id: "b", name: "Bee" }]);
+    db.accessRequest.findMany.mockResolvedValue([{ ownerId: "c", status: "pending" }, { ownerId: "d", status: "accepted" }]);
+    const rows = await (await GET()).json();
+    expect(rows.map((r: { username: string; access: string }) => `${r.username}:${r.access}`)).toEqual([
+      "me:self", "pub:public", "closed:private", "asked:pending", "friend:accepted",
+    ]);
+    expect(rows[2].name).toBe("Bee");
   });
 });
