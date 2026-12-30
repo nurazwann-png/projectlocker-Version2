@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatBytes, isImage, isVideo, type AchievementData, type AchievementFileData } from "@/lib/achievements";
 import { useT, type TKey } from "@/lib/i18n";
@@ -26,6 +26,8 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
   const [data, setData] = useState<Evidence[] | null>(null);
   const [kind, setKind] = useState<Kind>("all");
   const [project, setProject] = useState<string>("");
+  const [award, setAward] = useState<string>(""); // achievement id
+  const [showing, setShowing] = useState(false);
   const [layout, setLayoutState] = useState<Layout>("carousel");
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -61,7 +63,21 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
     return [...m.values()];
   }, [all]);
 
-  const items = useMemo(() => all.filter((i) => !project || i.ach.projectId === project), [all, project]);
+  const inProject = useMemo(() => all.filter((i) => !project || i.ach.projectId === project), [all, project]);
+
+  // Achievements that have evidence (within the chosen project), for the achievement chips
+  const awards = useMemo(() => {
+    const m = new Map<string, { id: string; title: string; award: string; level: string; year: number; count: number }>();
+    inProject.forEach((i) => {
+      const a = m.get(i.ach.id) ?? { id: i.ach.id, title: i.ach.title, award: i.ach.award, level: i.ach.level, year: i.ach.year, count: 0 };
+      a.count += 1;
+      m.set(a.id, a);
+    });
+    return [...m.values()];
+  }, [inProject]);
+
+  const items = useMemo(() => inProject.filter((i) => !award || i.ach.id === award), [inProject, award]);
+  useEffect(() => { setAward(""); }, [project]);
 
   const counts = useMemo(() => {
     const c = { all: items.length, photo: 0, video: 0, doc: 0 };
@@ -76,7 +92,7 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
   const useCarousel = layout === "carousel" && media.length >= MIN_CAROUSEL;
 
   // Start each carousel from the first item when the list changes
-  useEffect(() => { setPhotoFocus(0); setVideoFocus(0); }, [project, kind]);
+  useEffect(() => { setPhotoFocus(0); setVideoFocus(0); }, [project, kind, award]);
 
   const captionOf = useCallback((i: Item) => i.file.caption || i.ach.projectTitle, []);
 
@@ -133,6 +149,7 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
     const cur = list[at];
     return (
       <section className={`ev-carousel is-${which}`} aria-label={t(`ev.kind.${which}` as TKey)}>
+        {cur && <Ambient item={cur} />}
         {kind === "all" && photos.length > 0 && videos.length > 0 && (
           <div className="ev-carousel-head">
             <span className="v-eyebrow">{t(`ev.kind.${which}` as TKey)}</span>
@@ -140,17 +157,18 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
           </div>
         )}
         <CurvedCarousel
-          key={`${which}|${project}|${kind}`}
+          key={`${which}|${project}|${kind}|${award}`}
           items={list.map((i) => ({ key: i.file.id, src: i.file.url, label: captionOf(i), video: which === "video" }))}
           focus={at}
           onFocus={setFocusAt}
           onOpen={(n) => setViewer({ list, start: n })}
           playFocused={which === "video"}
-          labels={{ prev: t("ev.prev"), next: t("ev.next"), pause: t("ev.pause"), play: t("ev.play"), hint: t(which === "video" ? "ev.videoHint" : "ev.carouselHint") }}
+          wide={which === "video"}
+          labels={{ prev: t("ev.prev"), next: t("ev.next"), pause: t("ev.pause"), play: t("ev.play"), goTo: t("ev.goTo"), hint: t(which === "video" ? "ev.videoHint" : "ev.carouselHint") }}
         />
         {cur && (
-          <div className="ev-focus" aria-live="polite">
-            <span className="v-mono ev-focus-no">{String(at + 1).padStart(2, "0")} / {String(list.length).padStart(2, "0")}</span>
+          <div className="ev-focus" aria-live="polite" key={cur.file.id}>
+            <span className="v-mono ev-focus-no"><span className="ev-roll" key={at}>{String(at + 1).padStart(2, "0")}</span> / {String(list.length).padStart(2, "0")}</span>
             {caption(cur, true)}
             <button type="button" className="ev-meta" onClick={() => onOpenProject(cur.ach.projectId)}>{cur.ach.projectTitle} · {meta(cur)}</button>
             <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
@@ -175,6 +193,19 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
         </div>
       )}
 
+      {awards.length > 1 && (
+        <div className="ev-awards" role="group" aria-label={t("ev.awards")}>
+          <button type="button" aria-pressed={!award} onClick={() => setAward("")}>{t("ev.allAwards")}</button>
+          {awards.map((a) => (
+            <button key={a.id} type="button" aria-pressed={award === a.id} onClick={() => setAward(a.id)} title={`${a.title} · ${a.level} ${a.year}`}>
+              <span className={`ev-medal is-${a.level.toLowerCase()}`} aria-hidden />
+              <span className="ev-award-name">{a.title}</span>
+              <span className="ev-award-tag">{a.award} · {a.level}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="ev-toolbar">
         <div className="ev-kinds" role="group" aria-label={t("ev.filter")}>
           {KINDS.map((k) => (
@@ -183,12 +214,17 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
             </button>
           ))}
         </div>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        {media.length > 0 && (
+          <button type="button" className="v-btn v-btn-sm v-btn-primary ev-show-btn" onClick={() => setShowing(true)}>▶ {t("ev.show")}</button>
+        )}
         <div className="v-seg ev-layout" role="group" aria-label={t("ev.layout")}>
           {(["carousel", "grid"] as Layout[]).map((l) => (
             <button key={l} type="button" aria-pressed={layout === l} onClick={() => setLayout(l)} style={{ width: "auto", padding: "0 12px", fontSize: 13 }}>
               {t(`ev.layout.${l}` as TKey)}
             </button>
           ))}
+        </div>
         </div>
       </div>
 
@@ -231,6 +267,10 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
             ))}
           </ul>
         </div>
+      )}
+
+      {showing && media.length > 0 && (
+        <ShowMode items={media} captionOf={captionOf} meta={meta} onClose={() => setShowing(false)} />
       )}
 
       {viewer && viewer.list[viewer.start] && (
@@ -276,6 +316,79 @@ function Lightbox({ items, start, captionOf, meta, onClose }: {
         </figcaption>
       </figure>
       {items.length > 1 && <button type="button" className="ev-lb-nav is-next" onClick={(e) => { e.stopPropagation(); go(1); }} aria-label={t("ev.next")}>›</button>}
+    </div>,
+    document.body,
+  );
+}
+
+/** A soft, blurred copy of the middle item behind its carousel, fading as it changes. */
+function Ambient({ item }: { item: Item }) {
+  return (
+    <div className="ev-ambient" aria-hidden>
+      {isVideo(item.file.contentType)
+        ? <video key={item.file.id} src={`${item.file.url}#t=0.5`} muted preload="metadata" playsInline />
+        : <img key={item.file.id} src={item.file.url} alt="" />}
+    </div>
+  );
+}
+
+/** Full-screen slideshow of photos and videos, for exhibitions, meetings and award ceremonies. */
+function ShowMode({ items, captionOf, meta, onClose }: {
+  items: Item[]; captionOf: (i: Item) => string; meta: (i: Item) => string; onClose: () => void;
+}) {
+  const t = useT();
+  const [at, setAt] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const cur = items[at];
+
+  useEffect(() => {
+    const el = rootRef.current;
+    el?.requestFullscreen?.().catch(() => { /* not allowed: the overlay still covers the window */ });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if ((e.target as HTMLElement | null)?.closest?.(".cc")) return; // the carousel handles its own arrows
+      if (e.key === "ArrowRight") setAt((i) => (i + 1) % items.length);
+      if (e.key === "ArrowLeft") setAt((i) => (i - 1 + items.length) % items.length);
+    };
+    // Leaving browser full screen (Esc) closes the show too
+    const onFs = () => { if (!document.fullscreenElement) onClose(); };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("fullscreenchange", onFs);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("fullscreenchange", onFs);
+      document.body.style.overflow = prev;
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    };
+  }, [items.length, onClose]);
+
+  return createPortal(
+    <div ref={rootRef} className="ev-show" role="dialog" aria-modal="true" aria-label={t("ev.show")}>
+      {cur && <Ambient item={cur} />}
+      <button type="button" className="ev-show-close" onClick={onClose}>{t("ev.exitShow")} <IX /></button>
+      <div className="ev-show-stage">
+        <CurvedCarousel
+          items={items.map((i) => ({ key: i.file.id, src: i.file.url, label: captionOf(i), video: isVideo(i.file.contentType) }))}
+          focus={at}
+          onFocus={setAt}
+          onOpen={() => {}}
+          playFocused
+          wide
+          big
+          dark
+          autoPlay
+          keepTurning
+          labels={{ prev: t("ev.prev"), next: t("ev.next"), pause: t("ev.pause"), play: t("ev.play"), goTo: t("ev.goTo"), hint: t("ev.show") }}
+        />
+        {cur && (
+          <div className="ev-show-cap" key={cur.file.id}>
+            <b>{captionOf(cur)}</b>
+            <span>{cur.ach.projectTitle} · {meta(cur)}</span>
+          </div>
+        )}
+      </div>
     </div>,
     document.body,
   );
