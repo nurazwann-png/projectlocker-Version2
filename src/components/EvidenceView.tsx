@@ -5,19 +5,19 @@ import { createPortal } from "react-dom";
 import { formatBytes, isImage, isVideo, type AchievementData, type AchievementFileData } from "@/lib/achievements";
 import { useT, type TKey } from "@/lib/i18n";
 import { FileBadge } from "./AchievementForm";
-import FerrisWheel from "./FerrisWheel";
+import CurvedCarousel from "./CurvedCarousel";
 import { IArrowUpRight, ICheck, IEdit, IFile, IX } from "./icons";
 
 type Evidence = AchievementData & { projectTitle: string };
 type Item = { file: AchievementFileData & { id: string }; ach: Evidence };
 type Kind = "all" | "photo" | "video" | "doc";
-type Layout = "wheel" | "grid";
+type Layout = "carousel" | "grid";
 
 const kindOf = (type: string): Exclude<Kind, "all"> => (isImage(type) ? "photo" : isVideo(type) ? "video" : "doc");
 const LAYOUT_KEY = "locker-evidence-layout";
-const MIN_WHEEL = 3; // fewer than this looks odd on a wheel, so the grid is used instead
+const MIN_CAROUSEL = 2; // a single photo needs no carousel
 
-/** All achievement materials in one place: photos and videos (on a ferris wheel or a grid) plus documents. */
+/** All achievement materials in one place: photos and videos (on a curved carousel or a grid) plus documents. */
 export default function EvidenceView({ projectIds, onOpenProject }: {
   projectIds: Set<string>;
   onOpenProject: (projectId: string) => void;
@@ -26,7 +26,7 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
   const [data, setData] = useState<Evidence[] | null>(null);
   const [kind, setKind] = useState<Kind>("all");
   const [project, setProject] = useState<string>("");
-  const [layout, setLayoutState] = useState<Layout>("wheel");
+  const [layout, setLayoutState] = useState<Layout>("carousel");
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [viewer, setViewer] = useState<number | null>(null);
@@ -70,7 +70,7 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
 
   const media = useMemo(() => items.filter((i) => kindOf(i.file.contentType) !== "doc" && (kind === "all" || kind === kindOf(i.file.contentType))), [items, kind]);
   const docs = items.filter((i) => kindOf(i.file.contentType) === "doc" && (kind === "all" || kind === "doc"));
-  const useWheel = layout === "wheel" && media.length >= MIN_WHEEL;
+  const useCarousel = layout === "carousel" && media.length >= MIN_CAROUSEL;
 
   // Keep the focused cabin valid when the list changes
   useEffect(() => { setFocus(0); }, [project, kind]);
@@ -145,7 +145,7 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
           ))}
         </div>
         <div className="v-seg ev-layout" role="group" aria-label={t("ev.layout")}>
-          {(["wheel", "grid"] as Layout[]).map((l) => (
+          {(["carousel", "grid"] as Layout[]).map((l) => (
             <button key={l} type="button" aria-pressed={layout === l} onClick={() => setLayout(l)} style={{ width: "auto", padding: "0 12px", fontSize: 13 }}>
               {t(`ev.layout.${l}` as TKey)}
             </button>
@@ -153,15 +153,15 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
         </div>
       </div>
 
-      {media.length > 0 && useWheel && (
-        <div className="ev-wheel">
-          <FerrisWheel
+      {media.length > 0 && useCarousel && (
+        <div className="ev-carousel">
+          <CurvedCarousel
             key={`${project}|${kind}`}
             items={media.map((i) => ({ key: i.file.id, src: i.file.url, label: captionOf(i), video: isVideo(i.file.contentType) }))}
             focus={Math.min(focus, media.length - 1)}
             onFocus={setFocus}
             onOpen={setViewer}
-            labels={{ prev: t("ev.prev"), next: t("ev.next"), pause: t("ev.pause"), play: t("ev.play"), hint: t("ev.wheelHint") }}
+            labels={{ prev: t("ev.prev"), next: t("ev.next"), pause: t("ev.pause"), play: t("ev.play"), hint: t("ev.carouselHint") }}
           />
           {focused && (
             <div className="ev-focus" aria-live="polite">
@@ -172,13 +172,13 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
                 <button type="button" className="v-btn v-btn-sm v-btn-primary" onClick={() => setViewer(Math.min(focus, media.length - 1))}>{t("ev.viewFull")}</button>
                 <button type="button" className="v-btn v-btn-sm" onClick={() => onOpenProject(focused.ach.projectId)}>{t("ev.openProject")} <IArrowUpRight /></button>
               </div>
-              <p className="v-hint" style={{ marginTop: 16 }}>{t("ev.wheelHint")}</p>
+              <p className="v-hint" style={{ marginTop: 16 }}>{t("ev.carouselHint")}</p>
             </div>
           )}
         </div>
       )}
 
-      {media.length > 0 && !useWheel && (
+      {media.length > 0 && !useCarousel && (
         <div className="ev-grid">
           {media.map((i, n) => (
             <figure key={i.file.id} className="ev-tile">
