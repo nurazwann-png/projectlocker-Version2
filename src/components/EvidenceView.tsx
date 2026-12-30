@@ -5,15 +5,19 @@ import { createPortal } from "react-dom";
 import { formatBytes, isImage, isVideo, type AchievementData, type AchievementFileData } from "@/lib/achievements";
 import { useT, type TKey } from "@/lib/i18n";
 import { FileBadge } from "./AchievementForm";
+import FerrisWheel from "./FerrisWheel";
 import { IArrowUpRight, ICheck, IEdit, IFile, IX } from "./icons";
 
 type Evidence = AchievementData & { projectTitle: string };
 type Item = { file: AchievementFileData & { id: string }; ach: Evidence };
 type Kind = "all" | "photo" | "video" | "doc";
+type Layout = "wheel" | "grid";
 
 const kindOf = (type: string): Exclude<Kind, "all"> => (isImage(type) ? "photo" : isVideo(type) ? "video" : "doc");
+const LAYOUT_KEY = "locker-evidence-layout";
+const MIN_WHEEL = 3; // fewer than this looks odd on a wheel, so the grid is used instead
 
-/** All achievement materials in one place: photos and videos with captions, plus documents. */
+/** All achievement materials in one place: photos and videos (on a ferris wheel or a grid) plus documents. */
 export default function EvidenceView({ projectIds, onOpenProject }: {
   projectIds: Set<string>;
   onOpenProject: (projectId: string) => void;
@@ -21,20 +25,42 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
   const t = useT();
   const [data, setData] = useState<Evidence[] | null>(null);
   const [kind, setKind] = useState<Kind>("all");
+  const [project, setProject] = useState<string>("");
+  const [layout, setLayoutState] = useState<Layout>("wheel");
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [viewer, setViewer] = useState<number | null>(null);
+  const [focus, setFocus] = useState(0);
 
   useEffect(() => {
+    try { if (localStorage.getItem(LAYOUT_KEY) === "grid") setLayoutState("grid"); } catch { /* private mode */ }
     fetch("/api/achievements", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : []))
       .then((list) => setData(Array.isArray(list) ? list : []))
       .catch(() => setData([]));
   }, []);
 
-  const items = useMemo<Item[]>(() => (data ?? [])
+  function setLayout(next: Layout) {
+    setLayoutState(next);
+    try { localStorage.setItem(LAYOUT_KEY, next); } catch { /* private mode */ }
+  }
+
+  const all = useMemo<Item[]>(() => (data ?? [])
     .filter((a) => projectIds.has(a.projectId))
     .flatMap((a) => a.files.map((f) => ({ file: f as Item["file"], ach: a }))), [data, projectIds]);
+
+  // Projects that have evidence, for the project picker
+  const projects = useMemo(() => {
+    const m = new Map<string, { id: string; title: string; count: number }>();
+    all.forEach((i) => {
+      const p = m.get(i.ach.projectId) ?? { id: i.ach.projectId, title: i.ach.projectTitle, count: 0 };
+      p.count += 1;
+      m.set(p.id, p);
+    });
+    return [...m.values()];
+  }, [all]);
+
+  const items = useMemo(() => all.filter((i) => !project || i.ach.projectId === project), [all, project]);
 
   const counts = useMemo(() => {
     const c = { all: items.length, photo: 0, video: 0, doc: 0 };
@@ -42,10 +68,14 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
     return c;
   }, [items]);
 
-  const media = items.filter((i) => kindOf(i.file.contentType) !== "doc" && (kind === "all" || kind === kindOf(i.file.contentType)));
+  const media = useMemo(() => items.filter((i) => kindOf(i.file.contentType) !== "doc" && (kind === "all" || kind === kindOf(i.file.contentType))), [items, kind]);
   const docs = items.filter((i) => kindOf(i.file.contentType) === "doc" && (kind === "all" || kind === "doc"));
+  const useWheel = layout === "wheel" && media.length >= MIN_WHEEL;
 
-  const captionOf = (i: Item) => i.file.caption || i.ach.projectTitle;
+  // Keep the focused cabin valid when the list changes
+  useEffect(() => { setFocus(0); }, [project, kind]);
+
+  const captionOf = useCallback((i: Item) => i.file.caption || i.ach.projectTitle, []);
 
   async function saveCaption(i: Item) {
     const caption = draft.trim();
@@ -60,16 +90,30 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
     }) ?? null);
   }
 
-  function startEdit(i: Item) {
-    setEditing(i.file.id);
-    setDraft(i.file.caption || i.ach.projectTitle);
+  // A plain render function (not a component), so the caption input keeps focus while typing.
+  function caption(i: Item, big?: boolean) {
+    return editing === i.file.id ? (
+      <form className="ev-cap-edit" onSubmit={(e) => { e.preventDefault(); saveCaption(i); }}>
+        <input className="v-input" value={draft} maxLength={200} autoFocus onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setEditing(null); } }}
+          placeholder={i.ach.projectTitle} aria-label={t("ev.caption")} />
+        <button type="submit" className="v-icon-btn" aria-label={t("common.save")}><ICheck /></button>
+      </form>
+    ) : (
+      <div className={`ev-cap${big ? " is-big" : ""}`}>
+        <span className="ev-cap-text">{captionOf(i)}</span>
+        <button type="button" className="v-icon-btn" onClick={() => { setEditing(i.file.id); setDraft(captionOf(i)); }} aria-label={t("ev.editCaption")} title={t("ev.editCaption")}><IEdit /></button>
+      </div>
+    );
   }
+
+  const meta = (i: Item) => `${i.ach.title} · ${i.ach.award} · ${i.ach.level} ${i.ach.year}`;
 
   if (data === null) {
     return <div className="ev-grid">{[0, 1, 2, 3].map((n) => <div key={n} className="ev-tile v-skel" style={{ aspectRatio: "4 / 3" }} />)}</div>;
   }
 
-  if (items.length === 0) {
+  if (all.length === 0) {
     return (
       <div className="ev-empty">
         <p className="v-display" style={{ fontSize: 30, lineHeight: 1.1 }}>{t("ev.empty")} <em className="v-grad-text" style={{ fontStyle: "normal" }}>{t("ev.emptyEm")}</em></p>
@@ -79,18 +123,62 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
   }
 
   const KINDS: Kind[] = ["all", "photo", "video", "doc"];
+  const focused = media[Math.min(focus, media.length - 1)];
 
   return (
     <div className="ev-wrap">
-      <div className="ev-kinds" role="group" aria-label={t("ev.filter")}>
-        {KINDS.map((k) => (
-          <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} disabled={k !== "all" && counts[k] === 0}>
-            {t(`ev.kind.${k}` as TKey)} <span className="v-mono">{counts[k]}</span>
-          </button>
-        ))}
+      {projects.length > 1 && (
+        <div className="ev-projects" role="group" aria-label={t("ev.project")}>
+          <button type="button" aria-pressed={!project} onClick={() => setProject("")}>{t("ev.allProjects")} <span className="v-mono">{all.length}</span></button>
+          {projects.map((p) => (
+            <button key={p.id} type="button" aria-pressed={project === p.id} onClick={() => setProject(p.id)}>{p.title} <span className="v-mono">{p.count}</span></button>
+          ))}
+        </div>
+      )}
+
+      <div className="ev-toolbar">
+        <div className="ev-kinds" role="group" aria-label={t("ev.filter")}>
+          {KINDS.map((k) => (
+            <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} disabled={k !== "all" && counts[k] === 0}>
+              {t(`ev.kind.${k}` as TKey)} <span className="v-mono">{counts[k]}</span>
+            </button>
+          ))}
+        </div>
+        <div className="v-seg ev-layout" role="group" aria-label={t("ev.layout")}>
+          {(["wheel", "grid"] as Layout[]).map((l) => (
+            <button key={l} type="button" aria-pressed={layout === l} onClick={() => setLayout(l)} style={{ width: "auto", padding: "0 12px", fontSize: 13 }}>
+              {t(`ev.layout.${l}` as TKey)}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {media.length > 0 && (
+      {media.length > 0 && useWheel && (
+        <div className="ev-wheel">
+          <FerrisWheel
+            key={`${project}|${kind}`}
+            items={media.map((i) => ({ key: i.file.id, src: i.file.url, label: captionOf(i), video: isVideo(i.file.contentType) }))}
+            focus={Math.min(focus, media.length - 1)}
+            onFocus={setFocus}
+            onOpen={setViewer}
+            labels={{ prev: t("ev.prev"), next: t("ev.next"), pause: t("ev.pause"), play: t("ev.play"), hint: t("ev.wheelHint") }}
+          />
+          {focused && (
+            <div className="ev-focus" aria-live="polite">
+              <span className="v-mono ev-focus-no">{String(Math.min(focus, media.length - 1) + 1).padStart(2, "0")} / {String(media.length).padStart(2, "0")}</span>
+              {caption(focused, true)}
+              <button type="button" className="ev-meta" onClick={() => onOpenProject(focused.ach.projectId)}>{focused.ach.projectTitle} · {meta(focused)}</button>
+              <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
+                <button type="button" className="v-btn v-btn-sm v-btn-primary" onClick={() => setViewer(Math.min(focus, media.length - 1))}>{t("ev.viewFull")}</button>
+                <button type="button" className="v-btn v-btn-sm" onClick={() => onOpenProject(focused.ach.projectId)}>{t("ev.openProject")} <IArrowUpRight /></button>
+              </div>
+              <p className="v-hint" style={{ marginTop: 16 }}>{t("ev.wheelHint")}</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {media.length > 0 && !useWheel && (
         <div className="ev-grid">
           {media.map((i, n) => (
             <figure key={i.file.id} className="ev-tile">
@@ -102,22 +190,8 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
                 </button>
               )}
               <figcaption>
-                {editing === i.file.id ? (
-                  <form className="ev-cap-edit" onSubmit={(e) => { e.preventDefault(); saveCaption(i); }}>
-                    <input className="v-input" value={draft} maxLength={200} autoFocus onChange={(e) => setDraft(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setEditing(null); } }}
-                      placeholder={i.ach.projectTitle} aria-label={t("ev.caption")} />
-                    <button type="submit" className="v-icon-btn" aria-label={t("common.save")}><ICheck /></button>
-                  </form>
-                ) : (
-                  <div className="ev-cap">
-                    <span className="ev-cap-text">{captionOf(i)}</span>
-                    <button type="button" className="v-icon-btn" onClick={() => startEdit(i)} aria-label={t("ev.editCaption")} title={t("ev.editCaption")}><IEdit /></button>
-                  </div>
-                )}
-                <button type="button" className="ev-meta" onClick={() => onOpenProject(i.ach.projectId)} title={i.ach.projectTitle}>
-                  {i.ach.title} · {i.ach.award} · {i.ach.level} {i.ach.year}
-                </button>
+                {caption(i)}
+                <button type="button" className="ev-meta" onClick={() => onOpenProject(i.ach.projectId)} title={i.ach.projectTitle}>{meta(i)}</button>
               </figcaption>
             </figure>
           ))}
@@ -142,23 +216,18 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
         </div>
       )}
 
-      {viewer !== null && (
-        <Lightbox
-          items={media.filter((i) => isImage(i.file.contentType))}
-          start={media[viewer]}
-          captionOf={captionOf}
-          onClose={() => setViewer(null)}
-        />
+      {viewer !== null && media[viewer] && (
+        <Lightbox items={media} start={viewer} captionOf={captionOf} meta={meta} onClose={() => setViewer(null)} />
       )}
     </div>
   );
 }
 
-function Lightbox({ items, start, captionOf, onClose }: {
-  items: Item[]; start: Item; captionOf: (i: Item) => string; onClose: () => void;
+function Lightbox({ items, start, captionOf, meta, onClose }: {
+  items: Item[]; start: number; captionOf: (i: Item) => string; meta: (i: Item) => string; onClose: () => void;
 }) {
   const t = useT();
-  const [idx, setIdx] = useState(() => Math.max(0, items.findIndex((i) => i.file.id === start.file.id)));
+  const [idx, setIdx] = useState(start);
   const go = useCallback((d: number) => setIdx((i) => (i + d + items.length) % items.length), [items.length]);
 
   useEffect(() => {
@@ -180,10 +249,12 @@ function Lightbox({ items, start, captionOf, onClose }: {
       <button type="button" className="ev-lb-close" onClick={onClose} aria-label={t("common.close")}><IX /></button>
       {items.length > 1 && <button type="button" className="ev-lb-nav is-prev" onClick={(e) => { e.stopPropagation(); go(-1); }} aria-label={t("ev.prev")}>‹</button>}
       <figure onClick={(e) => e.stopPropagation()}>
-        <img src={cur.file.url} alt={captionOf(cur)} />
+        {isVideo(cur.file.contentType)
+          ? <video key={cur.file.id} src={cur.file.url} controls autoPlay playsInline />
+          : <img src={cur.file.url} alt={captionOf(cur)} />}
         <figcaption>
           <b>{captionOf(cur)}</b>
-          <span>{cur.ach.title} · {cur.ach.award} · {cur.ach.level} {cur.ach.year}</span>
+          <span>{meta(cur)}</span>
           {items.length > 1 && <span className="v-mono">{idx + 1} / {items.length}</span>}
         </figcaption>
       </figure>
