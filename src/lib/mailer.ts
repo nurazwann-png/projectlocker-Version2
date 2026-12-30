@@ -69,3 +69,19 @@ export function resetEmail(name: string, link: string, minutes: number) {
   </td></tr></table></body></html>`;
   return { subject, text, html };
 }
+
+/** A short notice email with one button (access requests and answers). */
+export function noticeEmail(o: { subject: string; title: string; body: string; button: string; link: string; bodyMs: string }) {
+  const text = [o.body, "", `${o.button}: ${o.link}`, "", "—", o.bodyMs].join("\n");
+  const html = `<!doctype html><html><body style="margin:0;background:#f4f5fb;font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#1d2340">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 16px"><tr><td align="center">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:16px;padding:32px;border:1px solid #e3e6f3">
+      <tr><td style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#0891b2;font-weight:600">Project Locker</td></tr>
+      <tr><td style="padding-top:14px;font-size:22px;font-weight:700">${escape(o.title)}</td></tr>
+      <tr><td style="padding-top:12px;font-size:15px;line-height:1.6;color:#4a5170">${escape(o.body)}</td></tr>
+      <tr><td style="padding-top:24px"><a href="${escape(o.link)}" style="display:inline-block;background:linear-gradient(90deg,#0891b2,#7c3aed);color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:10px">${escape(o.button)}</a></td></tr>
+      <tr><td style="padding-top:18px;border-top:1px solid #eceef7;margin-top:18px;font-size:12.5px;line-height:1.6;color:#8a90aa">${escape(o.bodyMs)}</td></tr>
+    </table>
+  </td></tr></table></body></html>`;
+  return { subject: o.subject, text, html };
+}

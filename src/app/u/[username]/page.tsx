@@ -4,7 +4,7 @@ import { useEffect, useState, use } from "react";
 import { useSession } from "@/lib/session";
 import PortfolioView, { toPortfolio, type PortfolioState } from "@/components/PortfolioView";
 
-/** Owner preview of their portfolio. Everyone else is told to use a share link. */
+/** A member's portfolio: the owner's preview, or a visitor whose access request was accepted. Others can ask for access. */
 export default function OwnerPortfolioPage({ params }: { params: Promise<{ username: string }> }) {
   const { username } = use(params);
   const { user, isLoaded } = useSession();
@@ -20,7 +20,7 @@ export default function OwnerPortfolioPage({ params }: { params: Promise<{ usern
           fetch(`/api/public/${username}/evidence`),
         ]);
         if (pRes.status === 404) return setState({ kind: "message", title: "px.notFound", sub: "px.privateSub" });
-        if (!pRes.ok || !prRes.ok) return setState({ kind: "message", title: "px.private", sub: "px.privateSub" });
+        if (!pRes.ok || !prRes.ok) return setState({ kind: "message", title: "px.private", sub: "ar.privateSub", access: username });
         const p = await pRes.json();
         setState({ kind: "ready", data: toPortfolio(p, await prRes.json(), { ownerId: p.ownerId, viewerIsAdmin: p.viewerIsAdmin, evidence: evRes.ok ? await evRes.json() : [] }) });
       } catch {
@@ -29,5 +29,6 @@ export default function OwnerPortfolioPage({ params }: { params: Promise<{ usern
     })();
   }, [username, isLoaded]);
 
-  return <PortfolioView state={state} path={`/ u / ${username}`} banner="owner" viewerId={user?.id} />;
+  const isOwner = state.kind === "ready" && !!user && state.data.ownerId === user.id;
+  return <PortfolioView state={state} path={`/ u / ${username}`} banner={isOwner || state.kind !== "ready" ? "owner" : "shared"} viewerId={user?.id} />;
 }

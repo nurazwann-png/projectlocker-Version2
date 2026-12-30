@@ -203,3 +203,17 @@ model MaintenanceRun {
 
   @@index([task, createdAt])
 }
+
+// "Request access", like a friend request: a member asks to see another member's
+// portfolio, and the owner allows or rejects it. Accepted = can view the profile.
+model AccessRequest {
+  id          String    @id @default(cuid())
+  requesterId String
+  ownerId     String
+  status      String    @default("pending") // pending | accepted | rejected
+  createdAt   DateTime  @default(now())
+  decidedAt   DateTime?
+
+  @@unique([requesterId, ownerId])
+  @@index([ownerId, status])
+}

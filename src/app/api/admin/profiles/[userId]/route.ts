@@ -24,6 +24,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ userI
   await prisma.projectView.deleteMany({ where: { projectId: { in: projectIds } } });
   await prisma.comment.deleteMany({ where: { projectId: { in: projectIds } } });
   await prisma.project.deleteMany({ where: { userId } });
+  await prisma.accessRequest.deleteMany({ where: { OR: [{ ownerId: userId }, { requesterId: userId }] } });
   await prisma.profile.delete({ where: { userId } });
 
   return NextResponse.json({ ok: true });

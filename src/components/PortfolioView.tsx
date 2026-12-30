@@ -12,6 +12,7 @@ import EvidenceView, { type Evidence } from "./EvidenceView";
 import { cleanMeasures } from "@/lib/security";
 import { cleanTechDetails } from "@/lib/techDetails";
 import { cleanImpact } from "@/lib/impact";
+import AccessRequestBox from "./AccessRequestBox";
 import SearchBar, { type SortOption } from "./SearchBar";
 import TagCloud from "./TagCloud";
 import TimelineView from "./TimelineView";
@@ -38,7 +39,7 @@ export interface PortfolioData {
 
 export type PortfolioState =
   | { kind: "loading" }
-  | { kind: "message"; title: TKey; sub: TKey; code?: string }
+  | { kind: "message"; title: TKey; sub: TKey; code?: string; /** Private profile a signed-in member can ask to see. */ access?: string }
   | { kind: "ready"; data: PortfolioData };
 
 /** Turns API rows into the shapes the UI uses. */
@@ -157,8 +158,9 @@ export default function PortfolioView({ state, path, banner, viewerId, onView, o
           </div>
           <h1 className="v-dialog-title" style={{ marginTop: 18 }}>{t(state.title)}</h1>
           <p style={{ color: "var(--v-muted)", marginTop: 10, lineHeight: 1.6 }}>{t(state.sub)}</p>
-          <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 22 }}>
-            <BackButton className="v-btn v-btn-primary" label />
+          {state.access && <div style={{ marginTop: 22 }}><AccessRequestBox username={state.access} /></div>}
+          <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: state.access ? 14 : 22 }}>
+            <BackButton className={state.access ? "v-btn" : "v-btn v-btn-primary"} label />
             {!isSignedIn && <Link href="/landing" className="v-btn">{t("px.makeOwn").replace(" →", "")} <IArrowUpRight /></Link>}
           </div>
         </div>

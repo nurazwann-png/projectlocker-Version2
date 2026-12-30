@@ -56,3 +56,15 @@ describe("share analytics", () => {
     expect(s.topProjects).toEqual([]);
   });
 });
+
+import { retryAt, REREQUEST_DAYS } from "@/lib/access";
+describe("access request cool-down", () => {
+  const now = new Date("2026-12-30T00:00:00Z");
+  it("only applies to rejected requests inside the window", () => {
+    expect(retryAt(null, now)).toBeNull();
+    expect(retryAt({ status: "pending", decidedAt: null }, now)).toBeNull();
+    const recent = retryAt({ status: "rejected", decidedAt: new Date("2026-12-20T00:00:00Z") }, now);
+    expect(recent?.toISOString()).toBe(new Date(Date.parse("2026-12-20T00:00:00Z") + REREQUEST_DAYS * 86_400_000).toISOString());
+    expect(retryAt({ status: "rejected", decidedAt: new Date("2026-10-01T00:00:00Z") }, now)).toBeNull();
+  });
+});

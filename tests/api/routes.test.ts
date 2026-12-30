@@ -4,13 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => {
   const fn = () => vi.fn();
   return {
-    user: { findUnique: fn(), update: fn(), count: fn() },
+    user: { findUnique: fn(), update: fn(), count: fn(), findMany: fn() },
     project: { findUnique: fn(), findMany: fn(), create: fn(), count: fn() },
     achievement: { create: fn(), count: fn(), findMany: fn() },
     achievementFile: { aggregate: fn(), findMany: fn(), count: fn() },
     shareLink: { findUnique: fn(), update: fn(), count: fn() },
     shareView: { create: fn(), deleteMany: fn() },
-    profile: { findUnique: fn() },
+    profile: { findUnique: fn(), findMany: fn() },
+    accessRequest: { findUnique: fn(), upsert: fn(), update: fn(), delete: fn(), findMany: fn() },
     errorLog: { create: fn(), findFirst: fn(), update: fn(), count: fn(), deleteMany: fn() },
     maintenanceRun: { findFirst: fn(), create: fn() },
   };
@@ -26,6 +27,8 @@ vi.mock("@/lib/portfolio", async (orig) => ({
   displayNameFor: async () => "Owner",
   loadPublicEvidence: async () => [],
 }));
+const mail = vi.hoisted(() => ({ sent: [] as { to: string; subject: string }[] }));
+vi.mock("@/lib/mailer", async (orig) => ({ ...(await orig<typeof import("@/lib/mailer")>()), sendMail: async (m: { to: string; subject: string }) => { mail.sent.push(m); } }));
 vi.mock("@vercel/blob", () => ({ list: vi.fn(async () => ({ blobs: [], hasMore: false })), del: vi.fn() }));
 
 const json = (body: unknown, headers: Record<string, string> = {}) =>
@@ -34,6 +37,7 @@ const json = (body: unknown, headers: Record<string, string> = {}) =>
 beforeEach(() => {
   vi.clearAllMocks();
   session.userId = null; session.isAdmin = false;
+  mail.sent = [];
 });
 
 describe("login", () => {
@@ -170,5 +174,84 @@ describe("ended sessions", () => {
     const res = await GET();
     expect((await res.json()).user.id).toBe("u1");
     expect(res.headers.get("set-cookie")).toBeNull();
+  });
+});
+
+describe("access requests", () => {
+  const params = (username: string) => ({ params: Promise.resolve({ username }) });
+  const owner = { userId: "owner1" };
+
+  it("lets a member whose request was accepted see the profile, but not one still waiting", async () => {
+    const { GET } = await import("@/app/api/public/[username]/profile/route");
+    session.userId = "visitor";
+    db.profile.findUnique.mockResolvedValue(owner);
+    db.accessRequest.findUnique.mockResolvedValue({ status: "pending" });
+    expect((await GET(new Request("http://localhost/x"), params("owner"))).status).toBe(403);
+    db.accessRequest.findUnique.mockResolvedValue({ status: "accepted" });
+    expect((await GET(new Request("http://localhost/x"), params("owner"))).status).toBe(200);
+    db.accessRequest.findUnique.mockResolvedValue({ status: "rejected" });
+    expect((await GET(new Request("http://localhost/x"), params("owner"))).status).toBe(403);
+  });
+
+  it("sends a request and emails the owner", async () => {
+    const { POST } = await import("@/app/api/access/user/[username]/route");
+    session.userId = "visitor";
+    db.profile.findUnique.mockResolvedValue(owner);
+    db.accessRequest.findUnique.mockResolvedValue(null);
+    db.accessRequest.upsert.mockResolvedValue({ status: "pending", decidedAt: null });
+    db.user.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) =>
+      where.id === "owner1" ? { email: "owner@x.my", name: "Owner" } : { name: "Visitor" });
+    const res = await POST(new Request("http://localhost/x", { method: "POST" }), params("owner"));
+    expect((await res.json()).status).toBe("pending");
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0].to).toBe("owner@x.my");
+    expect(mail.sent[0].subject).toContain("Visitor");
+  });
+
+  it("needs a sign-in, and you can't request your own portfolio", async () => {
+    const { POST } = await import("@/app/api/access/user/[username]/route");
+    expect((await POST(new Request("http://localhost/x", { method: "POST" }), params("owner"))).status).toBe(401);
+    session.userId = "owner1";
+    db.profile.findUnique.mockResolvedValue(owner);
+    const res = await POST(new Request("http://localhost/x", { method: "POST" }), params("owner"));
+    expect((await res.json()).status).toBe("owner");
+    expect(db.accessRequest.upsert).not.toHaveBeenCalled();
+  });
+
+  it("makes a rejected member wait 30 days before asking again", async () => {
+    const { POST } = await import("@/app/api/access/user/[username]/route");
+    session.userId = "visitor";
+    db.profile.findUnique.mockResolvedValue(owner);
+    db.accessRequest.findUnique.mockResolvedValue({ status: "rejected", decidedAt: new Date(Date.now() - 5 * 86_400_000) });
+    const res = await POST(new Request("http://localhost/x", { method: "POST" }), params("owner"));
+    expect(res.status).toBe(409);
+    expect(db.accessRequest.upsert).not.toHaveBeenCalled();
+
+    db.accessRequest.findUnique.mockResolvedValue({ status: "rejected", decidedAt: new Date(Date.now() - 31 * 86_400_000) });
+    db.accessRequest.upsert.mockResolvedValue({ status: "pending", decidedAt: null });
+    db.user.findUnique.mockResolvedValue({ email: "o@x.my", name: "O" });
+    expect((await POST(new Request("http://localhost/x", { method: "POST" }), params("owner"))).status).toBe(200);
+  });
+
+  it("only the owner can answer, and accepting emails the requester", async () => {
+    const { PATCH } = await import("@/app/api/access/requests/[id]/route");
+    const req = (action: string) => new Request("http://localhost/x", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+    const p = { params: Promise.resolve({ id: "r1" }) };
+    db.accessRequest.findUnique.mockResolvedValue({ id: "r1", ownerId: "owner1", requesterId: "visitor", status: "pending" });
+
+    session.userId = "someone-else";
+    expect((await PATCH(req("accept"), p)).status).toBe(404);
+    expect(db.accessRequest.update).not.toHaveBeenCalled();
+
+    session.userId = "owner1";
+    db.user.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) =>
+      where.id === "visitor" ? { email: "v@x.my", name: "Visitor" } : { name: "Owner" });
+    db.profile.findUnique.mockResolvedValue({ username: "owner" });
+    expect((await (await PATCH(req("accept"), p)).json()).status).toBe("accepted");
+    expect(mail.sent.map((m) => m.to)).toEqual(["v@x.my"]);
+
+    mail.sent = [];
+    expect((await (await PATCH(req("reject"), p)).json()).status).toBe("rejected");
+    expect(mail.sent).toHaveLength(0);
   });
 });
