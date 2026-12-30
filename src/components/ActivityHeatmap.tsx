@@ -5,6 +5,11 @@ import type { Project } from "@/types/project";
 import { useT } from "@/lib/i18n";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** YYYY-MM-DD in the viewer's own time zone (toISOString would give the UTC day). */
+function localDay(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 const LEVELS = ["rgba(var(--v-ink-rgb),0.09)", "rgba(var(--v-c1-rgb),0.35)", "var(--v-c1)", "var(--v-c2)", "var(--v-c3)"];
 
 export default function ActivityHeatmap({ projects }: { projects: Project[] }) {
@@ -12,11 +17,13 @@ export default function ActivityHeatmap({ projects }: { projects: Project[] }) {
   const { cells, monthLabels, maxCount, total } = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const p of projects) {
-      const day = (p.deploymentDate?.trim() || p.createdAt).slice(0, 10);
+      const dep = p.deploymentDate?.trim();
+      const day = dep ? dep.slice(0, 10) : localDay(new Date(p.createdAt));
       counts[day] = (counts[day] ?? 0) + 1;
     }
 
     const today = new Date();
+    today.setHours(0, 0, 0, 0);
     const endDate = new Date(today);
     endDate.setDate(today.getDate() + (6 - today.getDay()));
     const startDate = new Date(endDate);
@@ -34,7 +41,7 @@ export default function ActivityHeatmap({ projects }: { projects: Project[] }) {
         monthLabels.push({ month: MONTHS[d.getMonth()], col });
         lastMonth = d.getMonth();
       }
-      const dateStr = d.toISOString().slice(0, 10);
+      const dateStr = localDay(d);
       const count = counts[dateStr] ?? 0;
       total += count;
       cells.push({ date: dateStr, count, col, row: d.getDay() });
