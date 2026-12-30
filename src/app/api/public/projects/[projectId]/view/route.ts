@@ -1,4 +1,3 @@
-import { randomBytes } from "crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
@@ -7,8 +6,7 @@ import { canViewProfile } from "@/lib/access";
 import { clientIp, tooManyAttempts } from "@/lib/rateLimit";
 import { deviceOf } from "@/lib/shareStats";
 import { asSource, VISIT_WINDOW_HOURS } from "@/lib/popularity";
-
-const VISITOR_COOKIE = "pl_vid";
+import { isGuestId, newGuestId, VISITOR_COOKIE, visitorCookieOptions } from "@/lib/visitorCookie";
 
 /**
  * Someone opened a project. Counted once per visitor per project every 24 hours,
@@ -41,8 +39,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ project
   // Who is visiting: the member, or a random id kept in a cookie for guests.
   const jar = await cookies();
   let guestId = jar.get(VISITOR_COOKIE)?.value ?? "";
-  const newGuest = !userId && !/^[\w-]{16,64}$/.test(guestId);
-  if (newGuest) guestId = randomBytes(16).toString("base64url");
+  const newGuest = !userId && !isGuestId(guestId);
+  if (newGuest) guestId = newGuestId();
   const visitorKey = userId ? `u:${userId}` : `g:${guestId}`;
 
   const since = new Date(Date.now() - VISIT_WINDOW_HOURS * 3_600_000);
@@ -68,7 +66,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ project
 
   const res = done();
   if (newGuest) {
-    res.cookies.set(VISITOR_COOKIE, guestId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 365 });
+    res.cookies.set(VISITOR_COOKIE, guestId, visitorCookieOptions);
   }
   return res;
 }

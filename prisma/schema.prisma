@@ -169,6 +169,8 @@ model Comment {
   parentId       String?
   authorId       String?
   authorName     String
+  /// Guests only: the visitor cookie id, so a guest can see their own comments and the owner's replies
+  guestKey       String?
   body           String
   acknowledged   Boolean   @default(false)
   acknowledgedAt DateTime?
@@ -176,6 +178,7 @@ model Comment {
 
   @@index([projectId])
   @@index([parentId])
+  @@index([projectId, guestKey])
 }
 
 // One visit through a share link (QR code): the portfolio opening, or a project opened in it.

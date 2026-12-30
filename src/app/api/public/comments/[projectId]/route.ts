@@ -4,6 +4,9 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canViewProfile } from "@/lib/access";
 import { clientIp, tooManyAttempts } from "@/lib/rateLimit";
+import { isGuestId, newGuestId, VISITOR_COOKIE, visitorCookieOptions } from "@/lib/visitorCookie";
+
+const FIELDS = { id: true, parentId: true, authorId: true, authorName: true, body: true, createdAt: true, acknowledged: true, acknowledgedAt: true } as const;
 
 export async function GET(_req: Request, { params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
@@ -62,8 +65,21 @@ export async function GET(_req: Request, { params }: { params: Promise<{ project
     return NextResponse.json(deduped);
   }
 
-  // Unauthenticated guests see nothing
-  return NextResponse.json([]);
+  // Guests (no account): their own comments on this browser, with the owner's replies
+  const guestId = (await cookies()).get(VISITOR_COOKIE)?.value;
+  if (!isGuestId(guestId)) return NextResponse.json([]);
+  const roots = await prisma.comment.findMany({
+    where: { projectId, parentId: null, authorId: null, guestKey: guestId },
+    orderBy: { createdAt: "asc" },
+    select: FIELDS,
+  });
+  if (roots.length === 0) return NextResponse.json([]);
+  const replies = await prisma.comment.findMany({
+    where: { projectId, parentId: { in: roots.map((c) => c.id) } },
+    orderBy: { createdAt: "asc" },
+    select: FIELDS,
+  });
+  return NextResponse.json([...roots, ...replies]);
 }
 
 /**
@@ -85,6 +101,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ project
   }
   const project = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true, userId: true } });
   if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
+  // Guests are recognised by the visitor cookie (made here if they don't have one yet)
+  let guestId = userId ? undefined : (await cookies()).get(VISITOR_COOKIE)?.value;
+  const newGuest = !userId && !isGuestId(guestId);
+  if (newGuest) guestId = newGuestId();
   const isOwner = !!userId && userId === project.userId;
 
   // May this person see the project at all?
@@ -100,11 +120,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ project
   if (!allowed) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   if (parentId) {
-    const parent = await prisma.comment.findUnique({ where: { id: String(parentId) }, select: { projectId: true, parentId: true, authorId: true } });
+    const parent = await prisma.comment.findUnique({ where: { id: String(parentId) }, select: { projectId: true, parentId: true, authorId: true, guestKey: true } });
     if (!parent || parent.parentId || parent.projectId !== projectId) {
       return NextResponse.json({ error: "Invalid parent" }, { status: 400 });
     }
-    if (!isOwner && !isAdmin && (!userId || parent.authorId !== userId)) {
+    const ownThread = userId
+      ? parent.authorId === userId
+      : !parent.authorId && isGuestId(guestId) && parent.guestKey === guestId;
+    if (!isOwner && !isAdmin && !ownThread) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
   }
@@ -126,22 +149,22 @@ export async function POST(req: Request, { params }: { params: Promise<{ project
       projectId,
       parentId: parentId ? String(parentId) : null,
       authorId: userId ?? null,
+      guestKey: userId ? null : guestId,
       authorName: name.slice(0, 60),
       body: body.trim().slice(0, 500),
     },
-    select: { id: true, parentId: true, authorId: true, authorName: true, body: true, createdAt: true, acknowledged: true, acknowledgedAt: true },
+    select: FIELDS,
   });
   // A guest's typed name goes onto their visits to this owner's projects, so the
   // owner's Analytics can show who they are (matched by the visitor cookie).
-  if (!userId) {
-    const guestId = (await cookies()).get("pl_vid")?.value ?? "";
-    if (/^[\w-]{16,64}$/.test(guestId)) {
-      await prisma.$executeRaw`
-        UPDATE "ProjectView" v SET "viewerName" = ${name.slice(0, 60)}
-        FROM "Project" p
-        WHERE p.id = v."projectId" AND p."userId" = ${project.userId}
-          AND v."viewerId" IS NULL AND v."visitorKey" = ${"g:" + guestId}`.catch(() => 0);
-    }
+  if (!userId && !newGuest) {
+    await prisma.$executeRaw`
+      UPDATE "ProjectView" v SET "viewerName" = ${name.slice(0, 60)}
+      FROM "Project" p
+      WHERE p.id = v."projectId" AND p."userId" = ${project.userId}
+        AND v."viewerId" IS NULL AND v."visitorKey" = ${"g:" + guestId}`.catch(() => 0);
   }
-  return NextResponse.json(comment, { status: 201 });
+  const res = NextResponse.json(comment, { status: 201 });
+  if (newGuest && guestId) res.cookies.set(VISITOR_COOKIE, guestId, visitorCookieOptions);
+  return res;
 }

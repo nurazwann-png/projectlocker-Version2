@@ -119,10 +119,48 @@ describe("comments", () => {
     expect((await POST(post({ body: "owner reply", parentId: "c1" }), ctx)).status).toBe(201);
   });
 
-  it("guests can't reply to threads", async () => {
+  it("guests may reply only in their own thread on this browser", async () => {
     const { POST } = await import("@/app/api/public/comments/[projectId]/route");
     db.profile.findUnique.mockResolvedValue({ isPublic: true });
-    db.comment.findUnique.mockResolvedValue({ projectId: "p1", parentId: null, authorId: null });
+    jar.vid = "abcdefghijklmnopqrstuv";
+    db.comment.findUnique.mockResolvedValue({ projectId: "p1", parentId: null, authorId: null, guestKey: "someone-elses-cookie-id" });
     expect((await POST(post({ authorName: "Guest", body: "x", parentId: "c1" }), ctx)).status).toBe(403);
+    db.comment.findUnique.mockResolvedValue({ projectId: "p1", parentId: null, authorId: null, guestKey: null });
+    expect((await POST(post({ authorName: "Guest", body: "x", parentId: "c1" }), ctx)).status).toBe(403);
+    db.comment.findUnique.mockResolvedValue({ projectId: "p1", parentId: null, authorId: null, guestKey: "abcdefghijklmnopqrstuv" });
+    expect((await POST(post({ authorName: "Guest", body: "thanks!", parentId: "c1" }), ctx)).status).toBe(201);
+    expect(db.comment.create.mock.calls[0][0].data).toMatchObject({ guestKey: "abcdefghijklmnopqrstuv", authorId: null });
+  });
+
+  it("a guest's first comment gets a visitor cookie and is remembered by it", async () => {
+    const { POST } = await import("@/app/api/public/comments/[projectId]/route");
+    db.profile.findUnique.mockResolvedValue({ isPublic: true });
+    const res = await POST(post({ authorName: "Cikgu", body: "hi" }), ctx);
+    const vid = res.cookies.get("pl_vid")?.value;
+    expect(vid).toMatch(/^[\w-]{16,64}$/);
+    expect(db.comment.create.mock.calls[0][0].data.guestKey).toBe(vid);
+    // members never get a guestKey
+    session.userId = "friend";
+    db.user.findUnique.mockResolvedValue({ name: "F", email: "f@x.my" });
+    const res2 = await POST(post({ body: "hi" }), ctx);
+    expect(res2.cookies.get("pl_vid")).toBeUndefined();
+    expect(db.comment.create.mock.calls[1][0].data.guestKey).toBeNull();
+  });
+
+  it("guests read back only their own comments and the replies to them", async () => {
+    const { GET } = await import("@/app/api/public/comments/[projectId]/route");
+    const get = () => GET(new Request("http://localhost/api/public/comments/p1"), ctx);
+    expect(await (await get()).json()).toEqual([]); // no cookie: nothing
+    expect(db.comment.findMany).not.toHaveBeenCalled();
+
+    jar.vid = "abcdefghijklmnopqrstuv";
+    db.comment.findMany
+      .mockResolvedValueOnce([{ id: "c1", parentId: null, body: "mine" }])
+      .mockResolvedValueOnce([{ id: "r1", parentId: "c1", body: "owner reply" }]);
+    const list = await (await get()).json();
+    expect(list.map((c: { id: string }) => c.id)).toEqual(["c1", "r1"]);
+    expect(db.comment.findMany.mock.calls[0][0].where).toMatchObject({ projectId: "p1", parentId: null, authorId: null, guestKey: "abcdefghijklmnopqrstuv" });
+    expect(db.comment.findMany.mock.calls[1][0].where).toMatchObject({ projectId: "p1", parentId: { in: ["c1"] } });
+    expect(db.comment.findMany.mock.calls[0][0].select.guestKey).toBeUndefined(); // never sent back
   });
 });
