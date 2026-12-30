@@ -12,9 +12,16 @@ export const ACHIEVEMENT_FILE_TYPES: Record<string, string> = {
   "image/png": "PNG",
   "image/webp": "WEBP",
   "image/gif": "GIF",
+  "video/mp4": "MP4",
+  "video/webm": "WEBM",
+  "video/quicktime": "MOV",
 };
-export const ACHIEVEMENT_FILE_ACCEPT = ".pdf,.ppt,.pptx,image/jpeg,image/png,image/webp,image/gif";
+export const ACHIEVEMENT_FILE_ACCEPT = ".pdf,.ppt,.pptx,image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mov";
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+export const isVideo = (type: string) => type.startsWith("video/");
+export const isImage = (type: string) => type.startsWith("image/");
+export const maxBytesFor = (type: string) => (isVideo(type) ? MAX_VIDEO_BYTES : MAX_FILE_BYTES);
 export const MAX_FILES = 10;
 
 export interface AchievementFileData {
@@ -24,6 +31,7 @@ export interface AchievementFileData {
   name: string;
   contentType: string;
   size: number;
+  caption?: string | null;
 }
 
 export interface AchievementData {

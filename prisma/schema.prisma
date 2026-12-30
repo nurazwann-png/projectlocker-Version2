@@ -130,6 +130,8 @@ model AchievementFile {
   name          String
   contentType   String
   size          Int
+  // Shown under the picture/video on the Evidence page; empty means "use the project name".
+  caption       String?
   createdAt     DateTime    @default(now())
 
   @@index([achievementId])

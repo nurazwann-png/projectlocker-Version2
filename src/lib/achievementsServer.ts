@@ -1,5 +1,5 @@
 import "server-only";
-import { ACHIEVEMENT_FILE_TYPES, ACHIEVEMENT_LEVELS, MAX_FILE_BYTES, MAX_FILES, type AchievementFileData } from "@/lib/achievements";
+import { ACHIEVEMENT_FILE_TYPES, ACHIEVEMENT_LEVELS, MAX_FILES, maxBytesFor, type AchievementFileData } from "@/lib/achievements";
 
 export type AchievementInput = { title: string; award: string; year: number; level: string; files: AchievementFileData[] };
 
@@ -28,8 +28,9 @@ export function parseAchievement(body: Record<string, unknown>, userId: string):
     try { host = new URL(url).host; } catch { return { error: "files" }; }
     if (!host.endsWith(".public.blob.vercel-storage.com")) return { error: "files" };
     if (!pathname.startsWith(`${userId}/achievements/`) || !url.includes(pathname)) return { error: "files" };
-    if (!ACHIEVEMENT_FILE_TYPES[contentType] || !(size > 0 && size <= MAX_FILE_BYTES)) return { error: "files" };
-    files.push({ url, pathname, contentType, size, name: String(f?.name ?? "fail").slice(0, 200) });
+    if (!ACHIEVEMENT_FILE_TYPES[contentType] || !(size > 0 && size <= maxBytesFor(contentType))) return { error: "files" };
+    const caption = typeof f?.caption === "string" ? f.caption.trim().slice(0, 200) || null : null;
+    files.push({ url, pathname, contentType, size, caption, name: String(f?.name ?? "fail").slice(0, 200) });
   }
   return { title, award, year, level, files };
 }

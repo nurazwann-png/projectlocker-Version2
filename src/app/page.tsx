@@ -13,6 +13,7 @@ import SearchBar, { type SortOption } from "@/components/SearchBar";
 import ActivityHeatmap from "@/components/ActivityHeatmap";
 import TagCloud from "@/components/TagCloud";
 import TimelineView from "@/components/TimelineView";
+import EvidenceView from "@/components/EvidenceView";
 import StatusBadge from "@/components/StatusBadge";
 import Cover from "@/components/Cover";
 import ThemePicker from "@/components/ThemePicker";
@@ -22,10 +23,10 @@ import { formatDate, monogram, pad } from "@/lib/projectMeta";
 import { useT, type TKey } from "@/lib/i18n";
 import {
   IArrowLeft, IArrowUpRight, ICheck, IDownload, IEdit, IGrid, IList, IPin, IPlus,
-  ISelect, IShare, IUsers, ITimeline, ITrash, IUpload, IX, LockerMark,
+  ISelect, IShare, IUsers, ITimeline, IGallery, ITrash, IUpload, IX, LockerMark,
 } from "@/components/icons";
 
-type ViewMode = "grid" | "list" | "timeline";
+type ViewMode = "grid" | "list" | "timeline" | "evidence";
 const MILESTONES: Record<number, TKey> = { 1: "ms.1", 5: "ms.5", 10: "ms.10", 25: "ms.25", 50: "ms.50" };
 
 export default function DashboardPage() {
@@ -66,7 +67,8 @@ export default function DashboardPage() {
 
   function setViewMode(next: ViewMode) {
     setViewModeState(next);
-    setPreferredView(next);
+    // Evidence is a page of its own, not a way to lay out projects, so it isn't remembered as the default.
+    if (next !== "evidence") setPreferredView(next);
   }
 
   useEffect(() => {
@@ -341,7 +343,7 @@ export default function DashboardPage() {
             <input ref={importInputRef} type="file" accept=".json" className="hidden" onChange={handleImport} />
             <button onClick={() => importInputRef.current?.click()} className="v-btn v-btn-sm"><IUpload /> {t("index.import")}</button>
             <div className="v-seg" role="group" aria-label="View mode">
-              {([["grid", IGrid, "view.grid"], ["list", IList, "view.list"], ["timeline", ITimeline, "view.timeline"]] as const).map(([m, Icon, label]) => (
+              {([["grid", IGrid, "view.grid"], ["list", IList, "view.list"], ["timeline", ITimeline, "view.timeline"], ["evidence", IGallery, "view.evidence"]] as const).map(([m, Icon, label]) => (
                 <button key={m} onClick={() => setViewMode(m)} aria-pressed={viewMode === m} title={t(label)} aria-label={t(label)}>
                   <Icon />
                 </button>
@@ -394,6 +396,12 @@ export default function DashboardPage() {
             <p style={{ color: "var(--v-muted)", marginTop: 12 }}>{t("empty.noMatchSub")}</p>
             <button onClick={clearFilters} className="v-btn" style={{ marginTop: 22 }}>{t("empty.clear")}</button>
           </div>
+        ) : viewMode === "evidence" ? (
+          <EvidenceView
+            key={displayKey}
+            projectIds={new Set(displayed.map((p) => p.id))}
+            onOpenProject={(id) => { const p = projects.find((x) => x.id === id); if (p) setDetailProject(p); }}
+          />
         ) : viewMode === "timeline" ? (
           <TimelineView key={displayKey} projects={displayed} onCardClick={setDetailProject} onEdit={openEditModal} />
         ) : viewMode === "grid" ? (

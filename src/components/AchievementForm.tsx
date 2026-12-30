@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { upload } from "@vercel/blob/client";
 import {
   ACHIEVEMENT_FILE_ACCEPT, ACHIEVEMENT_FILE_TYPES, ACHIEVEMENT_LEVELS, AWARD_SUGGESTIONS,
-  MAX_FILE_BYTES, MAX_FILES, formatBytes, type AchievementData, type AchievementFileData,
+  MAX_FILES, formatBytes, isImage, maxBytesFor, type AchievementData, type AchievementFileData,
 } from "@/lib/achievements";
 import { useSession } from "@/lib/session";
 import { useT, type TKey } from "@/lib/i18n";
@@ -16,7 +16,6 @@ type Item =
   | { key: string; state: "uploading"; name: string; size: number; progress: number }
   | { key: string; state: "error"; name: string; size: number; reason: TKey };
 
-const isImage = (type: string) => type.startsWith("image/");
 const safeName = (name: string) => name.replace(/[^\w.\-]+/g, "_").slice(-80) || "fail";
 
 export function FileBadge({ type }: { type: string }) {
@@ -60,7 +59,7 @@ export default function AchievementForm({ projectId, initial, onClose, onSaved }
       const base = { key, name: file.name, size: file.size };
       if (room <= 0) { setItems((l) => [...l, { ...base, state: "error", reason: "ach.tooMany" }]); continue; }
       if (!ACHIEVEMENT_FILE_TYPES[file.type]) { setItems((l) => [...l, { ...base, state: "error", reason: "ach.badType" }]); continue; }
-      if (file.size > MAX_FILE_BYTES) { setItems((l) => [...l, { ...base, state: "error", reason: "ach.tooBig" }]); continue; }
+      if (file.size > maxBytesFor(file.type)) { setItems((l) => [...l, { ...base, state: "error", reason: "ach.tooBig" }]); continue; }
       room -= 1;
       setItems((l) => [...l, { ...base, state: "uploading", progress: 0 }]);
       upload(`${user?.id}/achievements/${safeName(file.name)}`, file, {

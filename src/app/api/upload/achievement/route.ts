@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { auth } from "@/lib/auth";
-import { ACHIEVEMENT_FILE_TYPES, MAX_FILE_BYTES } from "@/lib/achievements";
+import { ACHIEVEMENT_FILE_TYPES, MAX_VIDEO_BYTES } from "@/lib/achievements";
 
 /**
  * Issues a short-lived token so the browser can upload a certificate, slide deck
@@ -21,7 +21,8 @@ export async function POST(req: Request) {
         if (!pathname.startsWith(`${userId}/achievements/`)) throw new Error("Invalid path");
         return {
           allowedContentTypes: Object.keys(ACHIEVEMENT_FILE_TYPES),
-          maximumSizeInBytes: MAX_FILE_BYTES,
+          // Per-type limits (50 MB, 100 MB for video) are checked again when the achievement is saved.
+          maximumSizeInBytes: MAX_VIDEO_BYTES,
           addRandomSuffix: true,
           cacheControlMaxAge: 31536000,
         };

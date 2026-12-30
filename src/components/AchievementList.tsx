@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
-import { formatBytes, type AchievementData } from "@/lib/achievements";
+import { formatBytes, isImage, isVideo, type AchievementData } from "@/lib/achievements";
 import { useT } from "@/lib/i18n";
 import { FileBadge } from "./AchievementForm";
 import { IArrowUpRight, IEdit, IFile, IPlus, ITrash, ITrophy, IX } from "./icons";
@@ -49,8 +49,8 @@ export default function AchievementList({ projectName, items, onClose, onAdd, on
           ) : (
             <div className="ach-list">
               {items.map((a) => {
-                const images = a.files.filter((f) => f.contentType.startsWith("image/"));
-                const docs = a.files.filter((f) => !f.contentType.startsWith("image/"));
+                const images = a.files.filter((f) => isImage(f.contentType) || isVideo(f.contentType));
+                const docs = a.files.filter((f) => !isImage(f.contentType) && !isVideo(f.contentType));
                 return (
                   <article key={a.id} className="ach-card">
                     <div className="ach-card-head">
@@ -73,9 +73,11 @@ export default function AchievementList({ projectName, items, onClose, onAdd, on
 
                     {images.length > 0 && (
                       <div className="ach-gallery">
-                        {images.map((f) => (
+                        {images.map((f) => isVideo(f.contentType) ? (
+                          <div key={f.url} className="ach-gallery-video"><video src={f.url} controls preload="metadata" /></div>
+                        ) : (
                           <a key={f.url} href={f.url} target="_blank" rel="noopener noreferrer" title={f.name}>
-                            <img src={f.url} alt={f.name} loading="lazy" />
+                            <img src={f.url} alt={f.caption || f.name} loading="lazy" />
                           </a>
                         ))}
                       </div>
