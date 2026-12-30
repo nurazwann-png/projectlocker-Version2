@@ -347,7 +347,7 @@ export default function DashboardPage() {
           </aside>
         </header>
 
-        {hasProjects && <ActivityHeatmap projects={projects} />}
+        {hasProjects && <ActivityHeatmap projects={projects} onOpen={setDetailProject} />}
 
         {hasProjects && <StaleReminder projects={projects} onEdit={openEditModal} />}
 

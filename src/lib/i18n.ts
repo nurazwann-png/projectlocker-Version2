@@ -68,6 +68,11 @@ const en = {
   "heat.count": "shipped in 12 months",
   "heat.less": "Less",
   "heat.more": "More",
+  "heat.months": "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec",
+  "heat.days": "Sun,Mon,Tue,Wed,Thu,Fri,Sat",
+  "heat.none": "No projects",
+  "heat.one": "1 project",
+  "heat.many": "{n} projects",
 
   // sync banners
   "sync.local": "Saved in this browser only. Sign in to keep your projects across devices.",
@@ -756,6 +761,11 @@ const ms: Partial<Record<TKey, string>> = {
   "heat.count": "dilancar dalam 12 bulan",
   "heat.less": "Kurang",
   "heat.more": "Lebih",
+  "heat.months": "Jan,Feb,Mac,Apr,Mei,Jun,Jul,Ogo,Sep,Okt,Nov,Dis",
+  "heat.days": "Ahd,Isn,Sel,Rab,Kha,Jum,Sab",
+  "heat.none": "Tiada projek",
+  "heat.one": "1 projek",
+  "heat.many": "{n} projek",
 
   "sync.local": "Disimpan dalam pelayar ini sahaja. Log masuk untuk menyimpan projek merentas peranti.",
   "sync.full": "Ruang pelayar ini penuh — buang imej kulit atau log masuk untuk simpan ke awan.",

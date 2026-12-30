@@ -384,6 +384,21 @@ html:has(.vault) ::-webkit-scrollbar-thumb:hover { background: rgba(var(--v-c1-r
 .v-heat-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .v-heat-legend { display: inline-flex; align-items: center; gap: 4px; }
 .v-heat-legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.v-heat-body { position: relative; }
+.v-heat-days { position: absolute; left: 0; top: 0; bottom: 0; width: 26px; z-index: 1; pointer-events: none; }
+.v-heat-days span { position: absolute; left: 0; transform: translateY(-50%); font: 9px var(--v-mono); color: var(--v-faint); line-height: 1; }
+@media (max-width: 760px) { .v-heat-days { background: linear-gradient(to right, var(--v-panel) 75%, transparent); } }
+.v-heat-scroll { overflow-x: auto; scrollbar-width: none; }
+.v-heat-scroll::-webkit-scrollbar { display: none; }
+.v-heat-cell { outline: none; }
+.v-heat-cell.is-on { cursor: pointer; }
+.v-heat-cell:hover, .v-heat-cell:focus-visible { stroke: var(--v-text); stroke-width: 1.5px; }
+.v-heat-tip { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 8px)); min-width: 150px; max-width: 240px; padding: 8px 10px; border-radius: 10px; background: var(--v-panel); border: 1px solid var(--v-line-2); box-shadow: 0 10px 28px -12px rgba(0,0,0,.35); font-size: 12px; line-height: 1.45; color: var(--v-muted); display: grid; gap: 2px; }
+.v-heat-tip b { color: var(--v-text); font-weight: 600; }
+.v-heat-tip ul { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.v-heat-tip li { color: var(--v-text); overflow-wrap: anywhere; }
+.v-heat-tip li button { all: unset; cursor: pointer; color: var(--v-signal); }
+.v-heat-tip li button:hover { text-decoration: underline; }
 
 /* ── Section head & toolbar ── */
 .v-section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; margin: 64px 0 22px; }
