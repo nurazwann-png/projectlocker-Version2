@@ -58,7 +58,7 @@ function Shell({ children, right }: { children: React.ReactNode; right?: React.R
       </nav>
       {children}
       <footer className="v-footer">
-        <div className="v-wrap"><div className="v-footer-mark" aria-hidden>AZWANN ANIS</div></div>
+        <div className="v-wrap"><div className="v-footer-mark" aria-hidden>FIVE GUYS</div></div>
         <div className="v-wrap v-footer-inner">
           <span className="v-mono" style={{ color: "var(--v-faint)" }}>© {year} Nurazwann bin Ismail · Azwann Anis</span>
           <span className="v-mono" style={{ color: "var(--v-faint)" }}>All rights reserved</span>
