@@ -25,11 +25,13 @@ interface ProjectCardProps {
   readOnly?: boolean;
   selectMode?: boolean;
   selected?: boolean;
+  /** Shows the Popular badge (owner's own locker only). */
+  popular?: boolean;
 }
 
 export default function ProjectCard({
   project, onEdit, onDelete, onTagClick, activeTagFilter, onDuplicate, onCardClick, onPin, onThumbnailChange, onView,
-  index = 0, number, readOnly = false, selectMode = false, selected = false,
+  index = 0, number, readOnly = false, selectMode = false, selected = false, popular = false,
 }: ProjectCardProps) {
   const t = useT();
   const score = healthScore(project);
@@ -108,6 +110,7 @@ export default function ProjectCard({
           <div className="v-card-meta-left">
             <span className="v-card-no">№{no}</span>
             <StatusBadge status={project.status} />
+            {popular && <span className="v-pop-hot" title={t("pp.popularHint")}>🔥 {t("pp.popular")}</span>}
           </div>
           <span className="v-health" title={t("card.health", { n: score })}>
             <span className="v-health-bar"><i style={{ width: `${score}%`, background: healthColor(score) }} /></span>

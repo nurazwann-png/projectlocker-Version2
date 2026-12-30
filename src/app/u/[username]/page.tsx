@@ -3,6 +3,7 @@
 import { useEffect, useState, use } from "react";
 import { useSession } from "@/lib/session";
 import PortfolioView, { toPortfolio, type PortfolioState } from "@/components/PortfolioView";
+import { recordVisit } from "@/lib/recordVisit";
 
 /** A member's portfolio: the owner's preview, or a visitor whose access request was accepted. Others can ask for access. */
 export default function OwnerPortfolioPage({ params }: { params: Promise<{ username: string }> }) {
@@ -33,5 +34,17 @@ export default function OwnerPortfolioPage({ params }: { params: Promise<{ usern
 
   const isOwner = state.kind === "ready" && !!user && state.data.ownerId === user.id;
   const banner = isOwner || state.kind !== "ready" ? "owner" : isPublic ? "public" : "shared";
-  return <PortfolioView state={state} path={`/ u / ${username}`} banner={banner} viewerId={user?.id} />;
+  return (
+    <PortfolioView
+      state={state}
+      path={`/ u / ${username}`}
+      banner={banner}
+      viewerId={user?.id}
+      onProjectOpen={(projectId) => {
+        if (isOwner) return;
+        const from = new URLSearchParams(window.location.search).get("from");
+        recordVisit(projectId, from === "community" ? "community" : "profile");
+      }}
+    />
+  );
 }

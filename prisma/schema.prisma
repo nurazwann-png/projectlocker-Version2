@@ -144,15 +144,23 @@ model AchievementFile {
   @@index([achievementId])
 }
 
+/// One visit to a project by one visitor. A visitor is counted at most once per project every 24 hours.
 model ProjectView {
   id          String   @id @default(cuid())
   projectId   String
   viewerId    String?
   viewerName  String
+  /// "u:<userId>" for members, "g:<random cookie id>" for guests
+  visitorKey  String   @default("")
+  /// where the visit came from: link (QR / share link), community, profile
+  source      String   @default("link")
+  device      String   @default("desktop")
   createdAt   DateTime @default(now())
 
   @@index([projectId])
   @@index([projectId, viewerId])
+  @@index([projectId, visitorKey, createdAt])
+  @@index([projectId, createdAt])
 }
 
 model Comment {

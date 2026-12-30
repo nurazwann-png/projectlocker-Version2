@@ -3,6 +3,7 @@
 import { useEffect, useState, use } from "react";
 import { useSession } from "@/lib/session";
 import PortfolioView, { toPortfolio, type PortfolioState } from "@/components/PortfolioView";
+import { recordVisit } from "@/lib/recordVisit";
 
 /** Visitor view of a portfolio, reached through a share link / QR code the owner controls. */
 export default function SharedPortfolioPage({ params }: { params: Promise<{ token: string }> }) {
@@ -31,8 +32,8 @@ export default function SharedPortfolioPage({ params }: { params: Promise<{ toke
       path="/ shared"
       banner="shared"
       viewerId={user?.id}
-      onView={(projectId) => { fetch(`/api/public/projects/${projectId}/view`, { method: "POST", credentials: "include" }).catch(() => {}); }}
       onProjectOpen={(projectId) => {
+        recordVisit(projectId, "link", token);
         fetch(`/api/public/share/${encodeURIComponent(token)}/view`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projectId }) }).catch(() => {});
       }}
     />

@@ -116,6 +116,8 @@ export default function ProjectDetailModal({
 
   const [viewers, setViewers] = useState<Viewer[]>([]);
   const [totalViews, setTotalViews] = useState(0);
+  const [uniqueViews, setUniqueViews] = useState(0);
+  const [guestViews, setGuestViews] = useState(0);
   const [viewersExpanded, setViewersExpanded] = useState(false);
 
   // Achievements (owner, in their own locker only)
@@ -140,10 +142,9 @@ export default function ProjectDetailModal({
 
   useEffect(() => {
     if (!project || (!isOwner && !showViewers)) return;
-    const url = isOwner ? `/api/projects/${project.id}/views` : `/api/public/projects/${project.id}/views`;
-    fetch(url, { credentials: "include" })
+    fetch(`/api/projects/${project.id}/views`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => { if (data) { setViewers(data.viewers); setTotalViews(data.totalViews); } })
+      .then((data) => { if (data) { setViewers(data.viewers); setTotalViews(data.totalViews); setUniqueViews(data.uniqueViewers ?? data.viewers.length); setGuestViews(data.guests ?? 0); } })
       .catch(() => {});
   }, [project?.id, isOwner, showViewers]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -462,12 +463,13 @@ export default function ProjectDetailModal({
           {(isOwner || showViewers) && (
             <div className="v-block">
               <button onClick={() => setViewersExpanded((v) => !v)} className="v-btn v-btn-sm v-btn-quiet" style={{ paddingLeft: 0 }}>
-                <IEye /> {t("detail.views", { n: totalViews, u: viewers.length })} {viewersExpanded ? "▴" : "▾"}
+                <IEye /> {t("detail.views", { n: totalViews, u: uniqueViews })} {viewersExpanded ? "▴" : "▾"}
               </button>
               {viewersExpanded && (
                 <div style={{ marginTop: 8, borderTop: "1px solid var(--v-line)" }}>
+                  {guestViews > 0 && <p className="v-hint" style={{ padding: "10px 0 0" }}>{t("detail.guests", { n: guestViews })}</p>}
                   {viewers.length === 0 ? (
-                    <p className="v-hint" style={{ padding: "12px 0" }}>{t("detail.noViews")}</p>
+                    guestViews > 0 ? null : <p className="v-hint" style={{ padding: "12px 0" }}>{t("detail.noViews")}</p>
                   ) : viewers.map((v, i) => (
                     <div key={i} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderBottom: "1px solid var(--v-line)" }}>
                       <span style={{ width: 28, height: 28, borderRadius: 8, display: "grid", placeItems: "center", background: "var(--v-panel-3)", fontFamily: "var(--v-display)", fontSize: 16 }}>{v.viewerName.charAt(0).toUpperCase()}</span>

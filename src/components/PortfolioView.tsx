@@ -378,7 +378,7 @@ function Ready({ data, path, banner, viewerId, onView, onProjectOpen }: {
         readOnly
         isOwner={!!viewerId && viewerId === data.ownerId}
         isAdmin={!!data.viewerIsAdmin}
-        showViewers
+        showViewers={!!data.viewerIsAdmin}
         onView={onView}
       />
     </Shell>

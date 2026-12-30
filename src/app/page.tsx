@@ -16,6 +16,7 @@ import ProjectModal from "@/components/ProjectModal";
 import ProjectDetailModal from "@/components/ProjectDetailModal";
 import SearchBar, { type SortOption } from "@/components/SearchBar";
 import ActivityHeatmap from "@/components/ActivityHeatmap";
+import PopularProjects from "@/components/PopularProjects";
 import TagCloud from "@/components/TagCloud";
 import TimelineView from "@/components/TimelineView";
 import EvidenceView from "@/components/EvidenceView";
@@ -61,6 +62,7 @@ export default function DashboardPage() {
   const [evidenceCount, setEvidenceCount] = useState<number | null>(null);
   const [tagFilter, setTagFilter] = useState<string>("");
   const [detailProject, setDetailProject] = useState<Project | null>(null);
+  const [popularId, setPopularId] = useState<string | null>(null);
   const [sort, setSort] = useState<SortOption>("newest");
   const [undoToast, setUndoToast] = useState<{ project: Project; timeoutId: ReturnType<typeof setTimeout> } | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
@@ -349,6 +351,13 @@ export default function DashboardPage() {
 
         {hasProjects && <ActivityHeatmap projects={projects} onOpen={setDetailProject} />}
 
+        {hasProjects && mode === "cloud" && (
+          <PopularProjects
+            onPopular={setPopularId}
+            onOpen={(id) => { const p = projects.find((x) => x.id === id); if (p) setDetailProject(p); }}
+          />
+        )}
+
         {hasProjects && <StaleReminder projects={projects} onEdit={openEditModal} />}
 
         {/* ── Index ── */}
@@ -461,6 +470,7 @@ export default function DashboardPage() {
                 onPin={togglePin}
                 selectMode={bulkMode}
                 selected={selected.has(project.id)}
+                popular={popularId === project.id}
                 onThumbnailChange={(id, url) => { const p = projects.find((x) => x.id === id); if (p) updateProject(id, { ...p, thumbnail: url }); }}
               />
             ))}

@@ -180,7 +180,7 @@ export default function CommunityPage() {
             {filtered.map((p, i) => (
               <Link
                 key={p.username}
-                href={`/u/${p.username}`}
+                href={`/u/${p.username}?from=community`}
                 className="v-card cx-card"
                 style={{ animationDelay: `${Math.min(i, 10) * 60}ms` }}
                 onMouseMove={(e) => {
