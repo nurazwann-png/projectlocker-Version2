@@ -6,7 +6,8 @@ import StatusBadge from "./StatusBadge";
 import CommentSection from "./CommentSection";
 import Cover from "./Cover";
 import { formatDate, healthColor, healthScore, pad } from "@/lib/projectMeta";
-import { IArrowUpRight, IEdit, IEye, IGithub, ILock, IPlus, ITrophy, IUnlock, IX } from "./icons";
+import { IArrowUpRight, ICheck, IEdit, IEye, IGithub, ILock, IPlus, IShield, ITrophy, IUnlock, IX } from "./icons";
+import type { TKey } from "@/lib/i18n";
 import AchievementForm from "./AchievementForm";
 import AchievementList from "./AchievementList";
 import type { AchievementData } from "@/lib/achievements";
@@ -269,6 +270,18 @@ export default function ProjectDetailModal({
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                 {project.techStack.map((tag) => <span key={tag} className="v-chip" style={{ paddingRight: 10 }}>{tag}</span>)}
               </div>
+            </div>
+          )}
+
+          {((project.securityMeasures?.length ?? 0) > 0 || (!readOnly && project.securityNotes)) && (
+            <div className="v-block">
+              <div className="v-block-head"><span className="v-eyebrow"><IShield style={{ width: 13, height: 13, verticalAlign: -2, marginRight: 6 }} />{t("detail.security")}</span></div>
+              {(project.securityMeasures?.length ?? 0) > 0 && (
+                <ul className="v-sec-list">
+                  {project.securityMeasures.map((m) => <li key={m}><ICheck />{t(`secm.${m}` as TKey)}</li>)}
+                </ul>
+              )}
+              {!readOnly && project.securityNotes && <div className="v-notes-box" style={{ marginTop: 12 }}><NotesContent text={project.securityNotes} /></div>}
             </div>
           )}
 

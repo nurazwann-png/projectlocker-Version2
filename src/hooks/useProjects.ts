@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useSession } from "@/lib/session";
 import type { Project, ProjectFormData } from "@/types/project";
+import { cleanMeasures } from "@/lib/security";
 
 export type StorageMode = "loading" | "local" | "cloud";
 
@@ -31,6 +32,8 @@ function normalise(row: Record<string, unknown>, features: Record<string, string
     deploymentDate: (row.deploymentDate as string) ?? "",
     thumbnail: (row.coverImage as string | null) ?? null,
     features: features[id] ?? [],
+    securityMeasures: cleanMeasures(row.securityMeasures),
+    securityNotes: (row.securityNotes as string) ?? "",
     createdAt: row.createdAt as string,
     updatedAt: row.updatedAt as string | undefined,
   };
@@ -48,6 +51,8 @@ function toPayload(data: Partial<ProjectFormData>) {
     pinned: data.pinned ?? false,
     deploymentDate: data.deploymentDate ?? "",
     coverImage: data.thumbnail ?? null,
+    securityMeasures: cleanMeasures(data.securityMeasures),
+    securityNotes: (data.securityNotes ?? "").slice(0, 1000),
   };
 }
 
@@ -87,6 +92,8 @@ function newLocalProject(data: ProjectFormData): Project {
     notesLocked: data.notesLocked ?? false,
     pinned: data.pinned ?? false,
     features: data.features ?? [],
+    securityMeasures: data.securityMeasures ?? [],
+    securityNotes: data.securityNotes ?? "",
     createdAt: new Date().toISOString(),
   };
 }

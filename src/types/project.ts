@@ -13,6 +13,8 @@ export interface Project {
   notes: string;
   notesLocked?: boolean;
   features: string[];
+  securityMeasures: string[];
+  securityNotes: string;
   pinned?: boolean;
   createdAt: string;
   updatedAt?: string;

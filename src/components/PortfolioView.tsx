@@ -6,6 +6,7 @@ import type { Project, ProjectStatus } from "@/types/project";
 import type { ProfileData, ProfileLinks } from "@/hooks/useProfile";
 import ProjectCard from "./ProjectCard";
 import ProjectDetailModal from "./ProjectDetailModal";
+import { cleanMeasures } from "@/lib/security";
 import SearchBar, { type SortOption } from "./SearchBar";
 import TagCloud from "./TagCloud";
 import TimelineView from "./TimelineView";
@@ -48,6 +49,8 @@ export function toPortfolio(p: Record<string, unknown>, rows: unknown, extra: Pa
     notes: (r.notes as string) ?? "",
     notesLocked: Boolean(r.notesLocked),
     features: [],
+    securityMeasures: cleanMeasures(r.securityMeasures),
+    securityNotes: "",
     pinned: Boolean(r.pinned),
     createdAt: (r.createdAt as string) ?? "",
     updatedAt: (r.updatedAt as string) ?? "",
