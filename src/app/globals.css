@@ -1524,8 +1524,11 @@ div.ev-media { background: #000; cursor: default; }
 .ai-bell svg { width: 17px; height: 17px; }
 .ai-bell:hover, .ai-bell[aria-expanded="true"] { box-shadow: 0 0 0 3px rgba(var(--v-c1-rgb),0.15); }
 .ai-count { position: absolute; top: -5px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #e11d48; color: #fff; font: 700 10.5px/18px var(--v-sans); text-align: center; box-shadow: 0 0 0 2px var(--v-bg, #fff); }
+.ai-wrap { display: flex; align-items: center; gap: 6px; }
+.ai-count.is-quiet { background: var(--v-signal); }
 .ai-panel { width: min(360px, calc(100vw - 24px)); max-width: none; padding: 0; overflow: hidden; }
-.ai-head { padding: 12px 14px 0; border-bottom: 1px solid var(--v-line); }
+.ai-head { padding: 12px 14px 10px; border-bottom: 1px solid var(--v-line); display: grid; gap: 2px; }
+.ai-sub { font-size: 12px; color: var(--v-muted); }
 .ai-head strong { font-size: 14px; }
 .ai-tabs { display: flex; gap: 4px; margin-top: 8px; }
 .ai-tabs button { border: 0; background: none; padding: 8px 10px; font: 500 13px var(--v-sans); color: var(--v-muted); cursor: pointer; border-bottom: 2px solid transparent; display: inline-flex; align-items: center; gap: 6px; }
@@ -1554,3 +1557,7 @@ div.ev-media { background: #000; cursor: default; }
 .ar-note svg { width: 16px; height: 16px; flex: none; }
 .ar-note.is-ok { color: var(--v-text); padding: 8px 12px; border-radius: 10px; background: rgba(var(--v-c1-rgb),0.08); border: 1px solid rgba(var(--v-c1-rgb),0.25); }
 .ar-note.is-bad { color: #e11d48; }
+/* Locker top bar on phones: room for the bell and people buttons (logo stays, name hides) */
+@media (max-width: 480px) {
+  nav:has(.ai-wrap) .v-brand-name, nav:has(.ai-wrap) .v-brand-path { display: none; }
+}
