@@ -3,6 +3,7 @@ import { SessionProvider } from "@/lib/session";
 import Script from "next/script";
 import "./globals.css";
 import SwRegister from "./sw-register";
+import ErrorReporter from "./error-reporter";
 import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearanceBoot";
 
 const FONTS_URL =
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <body className="antialiased">
           <SessionProvider>{children}</SessionProvider>
           <SwRegister />
+          <ErrorReporter />
         </body>
       </html>
   );

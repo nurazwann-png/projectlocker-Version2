@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
+import type { ShareStats } from "@/lib/shareStats";
 import { useT } from "@/lib/i18n";
 import { formatDate } from "@/lib/projectMeta";
 import { IArrowUpRight, ICheck, ICopy, IDownload, ITrash, IX } from "./icons";
@@ -44,6 +45,13 @@ export default function ShareDialog({ open, onClose, mode }: ShareDialogProps) {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [label, setLabel] = useState("");
   const createdFor = useRef(false);
+  const [stats, setStats] = useState<ShareStats | null>(null);
+
+  // Visits over the last 30 days
+  useEffect(() => {
+    if (!open || mode !== "cloud") return;
+    fetch("/api/share/analytics", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then(setStats).catch(() => {});
+  }, [open, mode]);
 
   const selected = links.find((l) => l.id === selectedId) ?? null;
 
@@ -173,6 +181,8 @@ export default function ShareDialog({ open, onClose, mode }: ShareDialogProps) {
 
               {error && <p className="v-error" style={{ marginTop: 12 }}>{error === "limit" ? t("sh.limit") : t("sh.error")}</p>}
 
+              {stats && <ShareInsights stats={stats} />}
+
               {links.length > 0 && (
                 <div className="v-block">
                   <div className="v-block-head"><span className="v-eyebrow">{t("sh.links")}</span><span className="v-mono">{String(links.length).padStart(2, "0")}</span></div>
@@ -185,7 +195,7 @@ export default function ShareDialog({ open, onClose, mode }: ShareDialogProps) {
                             <span className="v-share-item-name">{l.label || t("sh.untitled")}</span>
                           </span>
                           <span className="v-hint">
-                            {t("sh.created", { d: formatDate(l.createdAt) })} · {t("sh.views", { n: l.viewCount })} · {l.lastViewedAt ? t("sh.lastViewed", { t: ago(l.lastViewedAt) }) : t("sh.never")}
+                            {t("sh.created", { d: formatDate(l.createdAt) })} · {t("sh.views", { n: l.viewCount })}{stats?.perLink[l.id] ? ` (${t("sh.in30", { n: stats.perLink[l.id] })})` : ""} · {l.lastViewedAt ? t("sh.lastViewed", { t: ago(l.lastViewedAt) }) : t("sh.never")}
                           </span>
                         </button>
                         {confirmDelete === l.id ? (
@@ -213,6 +223,39 @@ export default function ShareDialog({ open, onClose, mode }: ShareDialogProps) {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Last 30 days of visits: totals, a small daily chart and the most-opened projects. */
+function ShareInsights({ stats }: { stats: ShareStats }) {
+  const t = useT();
+  const max = Math.max(1, ...stats.daily);
+  return (
+    <div className="v-block sh-stats">
+      <div className="v-block-head"><span className="v-eyebrow">{t("sh.statsTitle")}</span><span className="v-mono">{t("sh.statsDays", { n: stats.days })}</span></div>
+      {stats.opens === 0 && stats.projectViews === 0 ? (
+        <p className="v-hint" style={{ margin: 0 }}>{t("sh.statsEmpty")}</p>
+      ) : (
+        <>
+          <div className="sh-kpis">
+            <div><b>{stats.opens}</b><span>{t("sh.statOpens")}</span></div>
+            <div><b>{stats.projectViews}</b><span>{t("sh.statProjects")}</span></div>
+            <div><b>{stats.phonePct}%</b><span>{t("sh.statPhone")}</span></div>
+          </div>
+          <div className="sh-chart" role="img" aria-label={t("sh.statsChart", { n: stats.opens, d: stats.days })}>
+            {stats.daily.map((n, i) => <i key={i} style={{ height: `${n ? Math.max(8, (n / max) * 100) : 3}%` }} className={n ? "is-on" : ""} title={String(n)} />)}
+          </div>
+          {stats.topProjects.length > 0 && (
+            <ol className="sh-top">
+              <li className="v-mono sh-top-head">{t("sh.topProjects")}</li>
+              {stats.topProjects.map((p) => (
+                <li key={p.projectId}><span>{p.title}</span><span className="v-mono">{p.views}</span></li>
+              ))}
+            </ol>
+          )}
+        </>
+      )}
     </div>
   );
 }

@@ -23,6 +23,8 @@ export const isVideo = (type: string) => type.startsWith("video/");
 export const isImage = (type: string) => type.startsWith("image/");
 export const maxBytesFor = (type: string) => (isVideo(type) ? MAX_VIDEO_BYTES : MAX_FILE_BYTES);
 export const MAX_FILES = 10;
+/** Each user's total space for achievement files (photos, videos, documents). */
+export const STORAGE_QUOTA_BYTES = 500 * 1024 * 1024;
 
 export interface AchievementFileData {
   id?: string;
@@ -43,6 +45,8 @@ export interface AchievementData {
   award: string;
   year: number;
   level: string;
+  /** Shown to visitors of share links / QR codes. */
+  isPublic?: boolean;
   files: AchievementFileData[];
   createdAt: string;
 }

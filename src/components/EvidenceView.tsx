@@ -9,7 +9,7 @@ import CurvedCarousel from "./CurvedCarousel";
 import FilterSelect from "./FilterSelect";
 import { IArrowUpRight, ICheck, IEdit, IFile, IFolder, ITrophy, IX } from "./icons";
 
-type Evidence = AchievementData & { projectTitle: string };
+export type Evidence = AchievementData & { projectTitle: string };
 type Item = { file: AchievementFileData & { id: string }; ach: Evidence };
 type Kind = "all" | "photo" | "video" | "doc";
 type Layout = "carousel" | "grid";
@@ -19,12 +19,16 @@ const LAYOUT_KEY = "locker-evidence-layout";
 const MIN_CAROUSEL = 1;
 
 /** All achievement materials in one place: photos and videos (on a curved carousel or a grid) plus documents. */
-export default function EvidenceView({ projectIds, onOpenProject }: {
+export default function EvidenceView({ projectIds, onOpenProject, initial, readOnly }: {
   projectIds: Set<string>;
   onOpenProject: (projectId: string) => void;
+  /** Evidence already loaded (the public portfolio); otherwise the owner's own is fetched. */
+  initial?: Evidence[];
+  /** Visitors: no caption editing. */
+  readOnly?: boolean;
 }) {
   const t = useT();
-  const [data, setData] = useState<Evidence[] | null>(null);
+  const [data, setData] = useState<Evidence[] | null>(initial ?? null);
   const [kind, setKind] = useState<Kind>("all");
   const [project, setProject] = useState<string>("");
   const [award, setAward] = useState<string>(""); // achievement id
@@ -38,11 +42,12 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
 
   useEffect(() => {
     try { if (localStorage.getItem(LAYOUT_KEY) === "grid") setLayoutState("grid"); } catch { /* private mode */ }
+    if (initial) return;
     fetch("/api/achievements", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : []))
       .then((list) => setData(Array.isArray(list) ? list : []))
       .catch(() => setData([]));
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function setLayout(next: Layout) {
     setLayoutState(next);
@@ -122,7 +127,7 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
     ) : (
       <div className={`ev-cap${big ? " is-big" : ""}`}>
         <span className="ev-cap-text">{captionOf(i)}</span>
-        <button type="button" className="v-icon-btn" onClick={() => { setEditing(i.file.id); setDraft(captionOf(i)); }} aria-label={t("ev.editCaption")} title={t("ev.editCaption")}><IEdit /></button>
+        {!readOnly && <button type="button" className="v-icon-btn" onClick={() => { setEditing(i.file.id); setDraft(captionOf(i)); }} aria-label={t("ev.editCaption")} title={t("ev.editCaption")}><IEdit /></button>}
       </div>
     );
   }
@@ -137,7 +142,7 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
     return (
       <div className="ev-empty">
         <p className="v-display" style={{ fontSize: 30, lineHeight: 1.1 }}>{t("ev.empty")} <em className="v-grad-text" style={{ fontStyle: "normal" }}>{t("ev.emptyEm")}</em></p>
-        <p style={{ color: "var(--v-muted)", marginTop: 12 }}>{t("ev.emptySub")}</p>
+        <p style={{ color: "var(--v-muted)", marginTop: 12 }}>{t(readOnly ? "ev.emptySubPublic" : "ev.emptySub")}</p>
       </div>
     );
   }

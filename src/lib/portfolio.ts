@@ -20,6 +20,25 @@ export async function loadPublicProfile(userId: string) {
   return prisma.profile.findUnique({ where: { userId }, select: PUBLIC_PROFILE_FIELDS });
 }
 
+/** Achievements the owner marked public, with their files and project name, for visitors. */
+export async function loadPublicEvidence(userId: string) {
+  const list = await prisma.achievement.findMany({
+    where: { userId, isPublic: true },
+    orderBy: [{ year: "desc" }, { createdAt: "desc" }],
+    select: {
+      id: true, projectId: true, title: true, award: true, year: true, level: true, createdAt: true,
+      files: { orderBy: { createdAt: "asc" }, select: { id: true, url: true, pathname: true, name: true, contentType: true, size: true, caption: true, thumbUrl: true } },
+    },
+  });
+  const projects = await prisma.project.findMany({
+    where: { userId, id: { in: [...new Set(list.map((a) => a.projectId))] } },
+    select: { id: true, title: true },
+  });
+  const titles = new Map(projects.map((p) => [p.id, p.title]));
+  // Only achievements whose project still exists
+  return list.filter((a) => titles.has(a.projectId)).map((a) => ({ ...a, isPublic: true, projectTitle: titles.get(a.projectId)! }));
+}
+
 /** Projects as visitors see them: no repo links, locked notes stripped. */
 export async function loadPublicProjects(userId: string) {
   const projects = await prisma.project.findMany({

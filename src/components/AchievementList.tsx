@@ -61,6 +61,7 @@ export default function AchievementList({ projectName, items, onClose, onAdd, on
                           <span className="ach-tag is-award">{a.award}</span>
                           <span className={`ach-tag tone-${LEVEL_TONE[a.level] ?? "school"}`}>{a.level}</span>
                           <span className="ach-tag">{a.year}</span>
+                          <span className={`ach-tag ${a.isPublic ? "is-public" : "is-private"}`} title={t(a.isPublic ? "ach.publicOn" : "ach.publicOff")}>{t(a.isPublic ? "ach.tagPublic" : "ach.tagPrivate")}</span>
                         </div>
                       </div>
                       <div style={{ display: "flex", gap: 4 }}>

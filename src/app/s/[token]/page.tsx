@@ -17,7 +17,7 @@ export default function SharedPortfolioPage({ params }: { params: Promise<{ toke
         if (res.status === 403) return setState({ kind: "message", title: "px.closed", sub: "px.closedSub" });
         if (!res.ok) return setState({ kind: "message", title: "px.linkGone", sub: "px.linkGoneSub" });
         const body = await res.json();
-        const data = toPortfolio({ ...body.profile, displayName: body.displayName }, body.projects, { ownerId: body.ownerId });
+        const data = toPortfolio({ ...body.profile, displayName: body.displayName }, body.projects, { ownerId: body.ownerId, evidence: Array.isArray(body.evidence) ? body.evidence : [] });
         setState({ kind: "ready", data });
       } catch {
         setState({ kind: "message", title: "px.linkGone", sub: "px.linkGoneSub" });
@@ -32,6 +32,9 @@ export default function SharedPortfolioPage({ params }: { params: Promise<{ toke
       banner="shared"
       viewerId={user?.id}
       onView={(projectId) => { fetch(`/api/public/projects/${projectId}/view`, { method: "POST", credentials: "include" }).catch(() => {}); }}
+      onProjectOpen={(projectId) => {
+        fetch(`/api/public/share/${encodeURIComponent(token)}/view`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projectId }) }).catch(() => {});
+      }}
     />
   );
 }

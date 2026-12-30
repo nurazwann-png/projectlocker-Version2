@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { parseAchievement } from "@/lib/achievementsServer";
+import { overQuota, storageUsed } from "@/lib/storage";
 
 const FILES = { orderBy: { createdAt: "asc" as const } };
 
@@ -33,11 +34,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   const input = parseAchievement(await req.json().catch(() => ({})), userId);
   if ("error" in input) return NextResponse.json(input, { status: 400 });
+  if (overQuota(await storageUsed(userId), input.files.reduce((n, f) => n + f.size, 0))) {
+    return NextResponse.json({ error: "quota" }, { status: 413 });
+  }
 
   const created = await prisma.achievement.create({
     data: {
       userId, projectId: id,
-      title: input.title, award: input.award, year: input.year, level: input.level,
+      title: input.title, award: input.award, year: input.year, level: input.level, isPublic: input.isPublic,
       files: { create: input.files },
     },
     include: { files: FILES },

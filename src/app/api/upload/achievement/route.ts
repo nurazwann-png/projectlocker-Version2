@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { auth } from "@/lib/auth";
 import { ACHIEVEMENT_FILE_TYPES, MAX_VIDEO_BYTES } from "@/lib/achievements";
+import { overQuota, storageUsed } from "@/lib/storage";
 
 /**
  * Issues a short-lived token so the browser can upload a certificate, slide deck
@@ -17,8 +18,12 @@ export async function POST(req: Request) {
     const result = await handleUpload({
       body,
       request: req,
-      onBeforeGenerateToken: async (pathname) => {
+      onBeforeGenerateToken: async (pathname, clientPayload) => {
         if (!pathname.startsWith(`${userId}/achievements/`)) throw new Error("Invalid path");
+        // The browser says how big the file is; the real size is checked again when the achievement is saved
+        let size = 0;
+        try { size = Number(JSON.parse(clientPayload ?? "{}").size) || 0; } catch { /* no size given */ }
+        if (overQuota(await storageUsed(userId), size)) throw new Error("quota");
         return {
           allowedContentTypes: Object.keys(ACHIEVEMENT_FILE_TYPES),
           // Per-type limits (50 MB, 100 MB for video) are checked again when the achievement is saved.

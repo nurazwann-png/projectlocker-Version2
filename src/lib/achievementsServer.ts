@@ -1,7 +1,7 @@
 import "server-only";
 import { ACHIEVEMENT_FILE_TYPES, ACHIEVEMENT_LEVELS, MAX_FILES, maxBytesFor, type AchievementFileData } from "@/lib/achievements";
 
-export type AchievementInput = { title: string; award: string; year: number; level: string; files: AchievementFileData[] };
+export type AchievementInput = { title: string; award: string; year: number; level: string; isPublic: boolean; files: AchievementFileData[] };
 
 /** Checks the form fields. Files must be uploads this user made into their own achievements folder. */
 export function parseAchievement(body: Record<string, unknown>, userId: string): AchievementInput | { error: string } {
@@ -41,5 +41,5 @@ export function parseAchievement(body: Record<string, unknown>, userId: string):
     }
     files.push({ url, pathname, contentType, size, caption, thumbUrl, name: String(f?.name ?? "fail").slice(0, 200) });
   }
-  return { title, award, year, level, files };
+  return { title, award, year, level, isPublic: body.isPublic === true, files };
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { overQuota, storageUsed } from "@/lib/storage";
 import { del } from "@vercel/blob";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -19,6 +20,9 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
   const input = parseAchievement(await req.json().catch(() => ({})), userId);
   if ("error" in input) return NextResponse.json(input, { status: 400 });
+  if (overQuota(await storageUsed(userId, id), input.files.reduce((n, f) => n + f.size, 0))) {
+    return NextResponse.json({ error: "quota" }, { status: 413 });
+  }
 
   const keep = new Set(input.files.map((f) => f.url));
   const removed = existing.files.filter((f) => !keep.has(f.url));
@@ -28,7 +32,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const updated = await prisma.achievement.update({
     where: { id },
     data: {
-      title: input.title, award: input.award, year: input.year, level: input.level,
+      title: input.title, award: input.award, year: input.year, level: input.level, isPublic: input.isPublic,
       files: { deleteMany: { id: { in: removed.map((f) => f.id) } }, create: added },
     },
     include: { files: { orderBy: { createdAt: "asc" } } },

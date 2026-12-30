@@ -247,6 +247,88 @@ function MembersSection({ pinToken }: { pinToken?: string }) {
   );
 }
 
+/* ── System health: errors, weekly job, database ── */
+type Run = { id: string; createdAt: string; summary: { problems?: string[]; orphans?: { removed: number; found: number; bytes: number }; counts?: Record<string, number>; trimmed?: { errors: number; visits: number }; dry?: boolean } };
+type Health = {
+  db: { ok: boolean; ms: number };
+  errors: { id: string; source: string; message: string; url: string | null; createdAt: string }[];
+  last24h: number; last7d: number; runs: Run[]; alertsTo: number; cronReady: boolean;
+};
+
+function HealthSection() {
+  const [h, setH] = useState<Health | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [preview, setPreview] = useState<Run["summary"] | null>(null);
+
+  const load = () => fetch("/api/admin/health", { credentials: "include" })
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then(setH)
+    .catch(() => setFailed(true));
+  useEffect(() => { load(); }, []);
+
+  async function runNow(dry: boolean) {
+    setRunning(true);
+    try {
+      const r = await fetch(`/api/cron/weekly${dry ? "?dry=1" : ""}`, { method: "POST", credentials: "include" });
+      if (r.ok) { const s = await r.json(); if (dry) setPreview(s); else { setPreview(null); load(); } }
+    } finally { setRunning(false); }
+  }
+
+  if (failed) return null; // PIN-only admins can't see this panel
+  const last = h?.runs[0];
+  const mb = (b: number) => `${(b / 1048576).toFixed(1)} MB`;
+
+  return (
+    <section className="ax-panel">
+      <SectionHead right={h && <span className={`v-status ${h.db.ok ? "is-live" : "is-dep"}`}><span className="v-led" /><span>DB {h.db.ok ? `OK · ${h.db.ms} ms` : "down"}</span></span>}>System health</SectionHead>
+      {!h ? <p className="v-hint">Loading…</p> : (
+        <div className="ax-health">
+          <div className="ax-health-kpis">
+            <div><b>{h.last24h}</b><span>errors · 24 h</span></div>
+            <div><b>{h.last7d}</b><span>errors · 7 days</span></div>
+            <div><b>{last ? relativeTime(last.createdAt) : "never"}</b><span>last weekly check</span></div>
+          </div>
+          {(!h.alertsTo || !h.cronReady) && (
+            <div className="ax-alert" style={{ marginTop: 12 }}>
+              {!h.alertsTo && <div>Email alerts are off: set ADMIN_EMAIL on Vercel.</div>}
+              {!h.cronReady && <div>The weekly check won&apos;t run on its own: set CRON_SECRET on Vercel.</div>}
+            </div>
+          )}
+          {last && (
+            <p className="v-hint" style={{ marginTop: 12 }}>
+              Last check: {last.summary.problems?.length ? <span className="v-error">{last.summary.problems.join(" ")}</span> : "no problems"}
+              {last.summary.orphans && <> · {last.summary.orphans.removed} unused upload(s) removed ({mb(last.summary.orphans.bytes)})</>}
+              {last.summary.counts && <> · {last.summary.counts.users} users, {last.summary.counts.projects} projects, {last.summary.counts.files} files</>}
+            </p>
+          )}
+          <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+            <button className="v-btn v-btn-sm" disabled={running} onClick={() => runNow(true)}>{running ? "Checking…" : "Preview check"}</button>
+            <button className="v-btn v-btn-sm" disabled={running} onClick={() => runNow(false)}>Run check now</button>
+          </div>
+          {preview && (
+            <p className="v-hint" style={{ marginTop: 10 }}>
+              Preview: {preview.orphans ? `${preview.orphans.found} unused upload(s), ${mb(preview.orphans.bytes)} would be removed` : "upload scan failed"}
+              {preview.problems?.length ? ` · ${preview.problems.join(" ")}` : " · database looks fine"}.
+            </p>
+          )}
+          <div style={{ marginTop: 16 }}>
+            {h.errors.length === 0 ? <p className="v-hint">No errors recorded. 🎉</p> : h.errors.map((e) => (
+              <div key={e.id} className="ax-row" style={{ alignItems: "flex-start" }}>
+                <span className={`ax-err-src is-${e.source}`}>{e.source}</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="ax-name" style={{ fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.message}</div>
+                  <div className="ax-sub">{e.url ?? "—"} · {relativeTime(e.createdAt)}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /* ── Dashboard ── */
 function Dashboard({ pinToken, onForbidden }: { pinToken?: string; onForbidden: () => void }) {
   const [stats, setStats] = useState<Stats | null>(null);
@@ -378,6 +460,8 @@ function Dashboard({ pinToken, onForbidden }: { pinToken?: string; onForbidden: 
           </div>
         )}
       </section>
+
+      <HealthSection />
 
       <MembersSection pinToken={pinToken} />
 

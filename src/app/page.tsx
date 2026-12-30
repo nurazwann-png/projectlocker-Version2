@@ -1,6 +1,7 @@
 "use client";
 
 import HeroShowcase from "@/components/HeroShowcase";
+import StaleReminder from "@/components/StaleReminder";
 import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import Link from "next/link";
 import AccountMenu from "@/components/AccountMenu";
@@ -335,6 +336,8 @@ export default function DashboardPage() {
         </header>
 
         {hasProjects && <ActivityHeatmap projects={projects} />}
+
+        {hasProjects && <StaleReminder projects={projects} onEdit={openEditModal} />}
 
         {/* ── Index ── */}
         <div className="v-section-head">

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { upload } from "@vercel/blob/client";
 import {
   ACHIEVEMENT_FILE_ACCEPT, ACHIEVEMENT_FILE_TYPES, ACHIEVEMENT_LEVELS, AWARD_SUGGESTIONS,
-  MAX_FILES, formatBytes, isImage, maxBytesFor, type AchievementData, type AchievementFileData,
+  MAX_FILES, STORAGE_QUOTA_BYTES, formatBytes, isImage, maxBytesFor, type AchievementData, type AchievementFileData,
 } from "@/lib/achievements";
 import { useSession } from "@/lib/session";
 import { shrinkImage } from "@/lib/shrinkImage";
@@ -37,6 +37,9 @@ export default function AchievementForm({ projectId, initial, onClose, onSaved }
   const [award, setAward] = useState(initial?.award ?? "");
   const [year, setYear] = useState(initial?.year ?? thisYear);
   const [level, setLevel] = useState(initial?.level ?? "Daerah");
+  // New achievements are shown to visitors by default; older ones stay as they were
+  const [isPublic, setIsPublic] = useState(initial ? !!initial.isPublic : true);
+  const [usage, setUsage] = useState<{ used: number; quota: number } | null>(null);
   const [items, setItems] = useState<Item[]>(() =>
     (initial?.files ?? []).map((f) => ({ key: f.url, state: "done" as const, file: f })));
   const [error, setError] = useState<TKey | null>(null);
@@ -50,6 +53,18 @@ export default function AchievementForm({ projectId, initial, onClose, onSaved }
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  // Storage already used by this user, minus this achievement's own saved files (they are counted in the list below)
+  useEffect(() => {
+    fetch("/api/achievements/usage", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((u) => { if (u) setUsage({ used: u.used - (initial?.files ?? []).reduce((n, f) => n + f.size, 0), quota: u.quota }); })
+      .catch(() => {});
+  }, [initial]);
+
+  const listBytes = items.reduce((n, i) => n + (i.state === "done" ? i.file.size : i.state === "uploading" ? i.size : 0), 0);
+  const quota = usage?.quota ?? STORAGE_QUOTA_BYTES;
+  const usedNow = (usage?.used ?? 0) + listBytes;
+
   const patch = (key: string, next: Item) => setItems((list) => list.map((i) => (i.key === key ? next : i)));
 
   function addFiles(list: FileList | File[]) {
@@ -61,6 +76,7 @@ export default function AchievementForm({ projectId, initial, onClose, onSaved }
       if (room <= 0) { setItems((l) => [...l, { ...base, state: "error", reason: "ach.tooMany" }]); continue; }
       if (!ACHIEVEMENT_FILE_TYPES[file.type]) { setItems((l) => [...l, { ...base, state: "error", reason: "ach.badType" }]); continue; }
       if (file.size > maxBytesFor(file.type)) { setItems((l) => [...l, { ...base, state: "error", reason: "ach.tooBig" }]); continue; }
+      if (usage && usage.used + listBytes + file.size > quota && !file.type.startsWith("image/")) { setItems((l) => [...l, { ...base, state: "error", reason: "ach.quota" }]); continue; }
       room -= 1;
       setItems((l) => [...l, { ...base, state: "uploading", progress: 0 }]);
       const put = (f: File, onProgress?: (p: number) => void) => upload(`${user?.id}/achievements/${safeName(f.name)}`, f, {
@@ -69,6 +85,7 @@ export default function AchievementForm({ projectId, initial, onClose, onSaved }
         contentType: f.type,
         multipart: f.size > 8 * 1024 * 1024,
         onUploadProgress: onProgress ? ({ percentage }) => onProgress(percentage) : undefined,
+        clientPayload: JSON.stringify({ size: f.size }),
       });
       // Photos are shrunk in the browser first (and get a small thumbnail); other files go as they are
       (async () => {
@@ -78,7 +95,7 @@ export default function AchievementForm({ projectId, initial, onClose, onSaved }
           thumb ? put(thumb).catch(() => null) : Promise.resolve(null),
         ]);
         patch(key, { key, state: "done", file: { url: blob.url, pathname: blob.pathname, name: photo.name, contentType: photo.type, size: photo.size, thumbUrl: small?.url ?? null } });
-      })().catch(() => patch(key, { ...base, state: "error", reason: "ach.uploadFailed" }));
+      })().catch((err: unknown) => patch(key, { ...base, state: "error", reason: String((err as Error)?.message ?? "").includes("quota") ? "ach.quota" : "ach.uploadFailed" }));
     }
   }
 
@@ -98,8 +115,9 @@ export default function AchievementForm({ projectId, initial, onClose, onSaved }
       const res = await fetch(initial ? `/api/achievements/${initial.id}` : `/api/projects/${projectId}/achievements`, {
         method: initial ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, award, year, level, files }),
+        body: JSON.stringify({ title, award, year, level, isPublic, files }),
       });
+      if (res.status === 413) { setError("ach.quota"); return; }
       if (!res.ok) throw new Error(String(res.status));
       onSaved(await res.json());
     } catch {
@@ -162,6 +180,12 @@ export default function AchievementForm({ projectId, initial, onClose, onSaved }
             >
               <IUpload /> {t("ach.drop")}
             </button>
+            {usage && (
+              <div className={`ach-quota${usedNow > quota * 0.9 ? " is-high" : ""}`} aria-live="polite">
+                <span className="ach-quota-bar"><i style={{ width: `${Math.min(100, (usedNow / quota) * 100)}%` }} /></span>
+                <span>{t("ach.storage", { used: formatBytes(usedNow), quota: formatBytes(quota) })}</span>
+              </div>
+            )}
             <input ref={inputRef} type="file" multiple accept={ACHIEVEMENT_FILE_ACCEPT} className="hidden" onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ""; }} />
 
             {items.length > 0 && (
@@ -192,6 +216,15 @@ export default function AchievementForm({ projectId, initial, onClose, onSaved }
               </ul>
             )}
           </div>
+
+          <label className="ach-public">
+            <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
+            <span className="ach-switch" aria-hidden><i /></span>
+            <span>
+              <b>{t("ach.public")}</b>
+              <span>{t(isPublic ? "ach.publicOn" : "ach.publicOff")}</span>
+            </span>
+          </label>
 
           {error && <div className="au-error" role="alert">{t(error)}</div>}
         </div>

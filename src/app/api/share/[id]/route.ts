@@ -30,6 +30,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!(await ownedLink(id, userId))) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+  await prisma.shareView.deleteMany({ where: { linkId: id } });
   await prisma.shareLink.delete({ where: { id } });
   return new NextResponse(null, { status: 204 });
 }

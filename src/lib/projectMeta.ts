@@ -14,7 +14,8 @@ function conditionScore(project: Project): number {
   if (project.status === "Deprecated") score -= 45;
   const dateStr = project.deploymentDate?.trim() || project.createdAt;
   const ageYears = (Date.now() - new Date(dateStr).getTime()) / (365.25 * 24 * 3600 * 1000);
-  score -= Math.min(20, Math.floor(Math.max(0, ageYears) * 3.5));
+  // A missing or unreadable date counts as brand new rather than breaking the score
+  if (Number.isFinite(ageYears)) score -= Math.min(20, Math.floor(Math.max(0, ageYears) * 3.5));
   return Math.max(0, score);
 }
 
@@ -92,4 +93,26 @@ export function formatDate(value?: string, opts: { year?: boolean } = { year: tr
 
 export function pad(n: number, width = 2): string {
   return String(n).padStart(width, "0");
+}
+
+/** Months without an update after which a project counts as out of date. */
+export const STALE_MONTHS = 6;
+
+/** Last time the project was changed (falls back to when it was added). */
+export function lastTouched(project: Pick<Project, "updatedAt" | "createdAt">): Date {
+  return new Date(project.updatedAt || project.createdAt);
+}
+
+/** Projects not updated for `months` months, longest-untouched first. Deprecated ones are left out. */
+export function staleProjects<T extends Pick<Project, "updatedAt" | "createdAt" | "status">>(projects: T[], now: Date = new Date(), months = STALE_MONTHS): T[] {
+  const cutoff = new Date(now);
+  cutoff.setMonth(cutoff.getMonth() - months);
+  return projects
+    .filter((p) => p.status !== "Deprecated" && !Number.isNaN(lastTouched(p).getTime()) && lastTouched(p) < cutoff)
+    .sort((a, b) => lastTouched(a).getTime() - lastTouched(b).getTime());
+}
+
+/** Whole months between a date and now. */
+export function monthsSince(d: Date, now: Date = new Date()): number {
+  return Math.max(0, (now.getFullYear() - d.getFullYear()) * 12 + now.getMonth() - d.getMonth() - (now.getDate() < d.getDate() ? 1 : 0));
 }

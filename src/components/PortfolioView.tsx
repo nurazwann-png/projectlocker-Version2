@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Project, ProjectStatus } from "@/types/project";
 import type { ProfileData, ProfileLinks } from "@/hooks/useProfile";
 import ProjectCard from "./ProjectCard";
 import ProjectDetailModal from "./ProjectDetailModal";
+import EvidenceView, { type Evidence } from "./EvidenceView";
 import { cleanMeasures } from "@/lib/security";
 import { cleanTechDetails } from "@/lib/techDetails";
 import { cleanImpact } from "@/lib/impact";
@@ -17,7 +18,7 @@ import Cover from "./Cover";
 import ThemePicker from "./ThemePicker";
 import { useT, type TKey } from "@/lib/i18n";
 import { formatDate, monogram, pad } from "@/lib/projectMeta";
-import { IArrowUpRight, IEye, IGithub, ILock, LockerMark } from "./icons";
+import { IArrowUpRight, IDownload, IEye, IGithub, ILock, LockerMark } from "./icons";
 
 type ViewMode = "grid" | "list" | "timeline";
 
@@ -28,6 +29,8 @@ export interface PortfolioData {
   handle: string | null;
   ownerId?: string;
   viewerIsAdmin?: boolean;
+  /** Achievements the owner made public, with their files. */
+  evidence?: Evidence[];
   preferredView: ViewMode;
 }
 
@@ -97,12 +100,14 @@ function Shell({ path, children }: { path: string; children: ReactNode }) {
   );
 }
 
-export default function PortfolioView({ state, path, banner, viewerId, onView }: {
+export default function PortfolioView({ state, path, banner, viewerId, onView, onProjectOpen }: {
   state: PortfolioState;
   path: string;
   banner: "owner" | "shared";
   viewerId?: string | null;
   onView?: (projectId: string) => void;
+  /** A visitor opened a project's details (for share-link analytics). */
+  onProjectOpen?: (projectId: string) => void;
 }) {
   const t = useT();
   if (state.kind === "loading") return (
@@ -131,11 +136,11 @@ export default function PortfolioView({ state, path, banner, viewerId, onView }:
     </Shell>
   );
 
-  return <Ready data={state.data} path={path} banner={banner} viewerId={viewerId} onView={onView} />;
+  return <Ready data={state.data} path={path} banner={banner} viewerId={viewerId} onView={onView} onProjectOpen={onProjectOpen} />;
 }
 
-function Ready({ data, path, banner, viewerId, onView }: {
-  data: PortfolioData; path: string; banner: "owner" | "shared"; viewerId?: string | null; onView?: (id: string) => void;
+function Ready({ data, path, banner, viewerId, onView, onProjectOpen }: {
+  data: PortfolioData; path: string; banner: "owner" | "shared"; viewerId?: string | null; onView?: (id: string) => void; onProjectOpen?: (id: string) => void;
 }) {
   const t = useT();
   const { profile, projects } = data;
@@ -144,7 +149,13 @@ function Ready({ data, path, banner, viewerId, onView }: {
   const [tagFilter, setTagFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<ProjectStatus | "">("");
   const [detailProject, setDetailProject] = useState<Project | null>(null);
+  const [section, setSection] = useState<"projects" | "evidence">("projects");
+  const openedId = detailProject?.id;
+  useEffect(() => { if (openedId) onProjectOpen?.(openedId); }, [openedId]); // eslint-disable-line react-hooks/exhaustive-deps
   const viewMode = data.preferredView;
+  const evidence = data.evidence ?? [];
+  const evidenceCount = evidence.reduce((n, a) => n + a.files.length, 0);
+  const allIds = useMemo(() => new Set(projects.map((p) => p.id)), [projects]);
 
   const filtered = useMemo(() => {
     let list = [...projects];
@@ -192,6 +203,9 @@ function Ready({ data, path, banner, viewerId, onView }: {
             <IEye style={{ width: 13, height: 13, color: "var(--v-signal)", flexShrink: 0 }} />
             {banner === "owner" ? t("px.ownerPreview") : <>{t("px.shared")} · {t("px.readOnly")}</>}
           </span>
+          {banner === "owner" && data.handle && (
+            <Link href={`/u/${data.handle}/print`} className="v-btn v-btn-sm"><IDownload /> {t("pdf.export")}</Link>
+          )}
         </div>
       </div>
 
@@ -239,10 +253,29 @@ function Ready({ data, path, banner, viewerId, onView }: {
         <div className="v-section-head" style={{ marginTop: 48 }}>
           <div>
             <span className="v-eyebrow">{t("px.shipped")}</span>
-            <h2 className="v-section-title">{t("px.work")}{projects.length > 0 && <sup>{pad(filtered.length)}/{pad(projects.length)}</sup>}</h2>
+            {evidenceCount > 0 ? (
+              <div className="v-index-tabs" role="tablist" aria-label={t("px.shipped")}>
+                <button type="button" role="tab" aria-selected={section === "projects"} onClick={() => setSection("projects")} className="v-section-title">
+                  {t("px.work")}<sup>{pad(filtered.length)}/{pad(projects.length)}</sup>
+                </button>
+                <button type="button" role="tab" aria-selected={section === "evidence"} onClick={() => setSection("evidence")} className="v-section-title">
+                  {t("view.evidence")}<sup>{pad(evidenceCount)}</sup>
+                </button>
+              </div>
+            ) : (
+              <h2 className="v-section-title">{t("px.work")}{projects.length > 0 && <sup>{pad(filtered.length)}/{pad(projects.length)}</sup>}</h2>
+            )}
           </div>
         </div>
 
+        {section === "evidence" ? (
+          <EvidenceView
+            initial={evidence}
+            readOnly
+            projectIds={allIds}
+            onOpenProject={(id) => { const p = projects.find((x) => x.id === id); if (p) setDetailProject(p); }}
+          />
+        ) : <>
         {projects.length > 0 && (
           <SearchBar query={query} onQueryChange={setQuery} statusFilter={statusFilter} onStatusChange={setStatusFilter} sort={sort} onSortChange={setSort} counts={statusCounts} />
         )}
@@ -289,6 +322,7 @@ function Ready({ data, path, banner, viewerId, onView }: {
             ))}
           </div>
         )}
+        </>}
       </main>
 
       <footer className="v-footer">
