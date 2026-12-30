@@ -13,8 +13,11 @@ export async function GET() {
     clearSessionCookie(res);
     return res;
   }
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: PUBLIC_USER_FIELDS });
-  return NextResponse.json({ user: user && { ...user, isAdmin }, devBypass: !!devAuthEmail() }, { headers: { "Cache-Control": "no-store" } });
+  const [user, profile] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: PUBLIC_USER_FIELDS }),
+    prisma.profile.findUnique({ where: { userId }, select: { username: true } }),
+  ]);
+  return NextResponse.json({ user: user && { ...user, isAdmin, username: profile?.username ?? null }, devBypass: !!devAuthEmail() }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /** Update the display name and/or saved appearance. */

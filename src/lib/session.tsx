@@ -8,6 +8,8 @@ export interface SessionUser {
   name: string;
   appearance: unknown;
   isAdmin?: boolean;
+  /** Profile username, once the member has a profile. */
+  username?: string | null;
 }
 
 interface SessionValue {

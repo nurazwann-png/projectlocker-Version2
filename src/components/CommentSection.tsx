@@ -71,7 +71,8 @@ interface CommentFormProps {
 function CommentForm({ projectId, parentId, onPosted, onCancel, placeholder = "Write a comment…" }: CommentFormProps) {
   const { user, isLoaded } = useSession();
   const shareToken = useShareToken();
-  const accountName = user ? (user.name || user.email) : null;
+  // Members comment under their @username (the server decides; this only shows it)
+  const accountName = user ? (user.username ? `@${user.username}` : (user.name || user.email)) : null;
   const [guestName, setGuestName] = useState(() => {
     try { return localStorage.getItem("comment-name") ?? ""; } catch { return ""; }
   });
@@ -113,7 +114,7 @@ function CommentForm({ projectId, parentId, onPosted, onCancel, placeholder = "W
       {isLoaded && accountName ? (
         <div className="flex items-center gap-2 rounded-lg px-3 py-1.5" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.12)" }}>
           <div className="h-5 w-5 rounded-full flex items-center justify-center text-[9px] font-bold text-white flex-shrink-0" style={{ background: avatarColor(accountName) }}>
-            {accountName.charAt(0).toUpperCase()}
+            {accountName.replace(/^@/, "").charAt(0).toUpperCase()}
           </div>
           <span className="text-xs font-semibold truncate" style={{ color: "var(--v-text)" }}>{accountName}</span>
           <span className="text-[10px] ml-auto" style={{ color: "var(--v-faint)" }}>signed in</span>
@@ -236,7 +237,7 @@ function CommentRow({ comment, projectId, onReplyPosted, onAcknowledge, onDelete
           className="flex-shrink-0 rounded-full flex items-center justify-center font-bold text-white"
           style={{ background: avatarColor(comment.authorName), width: isReply ? 22 : 26, height: isReply ? 22 : 26, fontSize: isReply ? 9 : 10 }}
         >
-          {comment.authorName.charAt(0).toUpperCase()}
+          {comment.authorName.replace(/^@/, "").charAt(0).toUpperCase()}
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline gap-1.5 flex-wrap">

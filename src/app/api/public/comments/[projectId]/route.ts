@@ -108,14 +108,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ project
     }
   }
 
-  // Members post under their own name; guests type one.
-  let name = typeof authorName === "string" ? authorName.trim() : "";
+  // Members post under their @username (or account name if they have no profile yet).
+  // Guests type a name, which may not start with "@", so it can't pass for a member.
+  let name = typeof authorName === "string" ? authorName.trim().replace(/^@+/, "").trim() : "";
   if (userId) {
     const [user, profile] = await Promise.all([
       prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } }),
       prisma.profile.findUnique({ where: { userId }, select: { username: true } }),
     ]);
-    name = user?.name?.trim() || profile?.username || user?.email?.split("@")[0] || "Member";
+    name = profile?.username ? `@${profile.username}` : user?.name?.trim() || user?.email?.split("@")[0] || "Member";
   }
   if (!name) return NextResponse.json({ error: "Name and body required" }, { status: 400 });
 

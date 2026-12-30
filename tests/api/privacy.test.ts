@@ -68,9 +68,22 @@ describe("comments", () => {
     session.userId = "friend";
     db.accessRequest.findUnique.mockResolvedValue({ status: "accepted" });
     db.user.findUnique.mockResolvedValue({ name: "Real Name", email: "f@x.my" });
+    db.profile.findUnique.mockImplementation(async ({ where }: { where: { userId: string } }) =>
+      where.userId === "friend" ? { username: "cikgu_aina" } : { isPublic: false });
     expect((await POST(post({ authorName: "Pretend Boss", body: "hello" }), ctx)).status).toBe(201);
-    // members always post under their own name, whatever the browser sends
-    expect(db.comment.create.mock.calls[1][0].data).toMatchObject({ authorId: "friend", authorName: "Real Name" });
+    // members always post under their own @username, whatever the browser sends
+    expect(db.comment.create.mock.calls[1][0].data).toMatchObject({ authorId: "friend", authorName: "@cikgu_aina" });
+
+    // without a profile yet: their account name
+    db.profile.findUnique.mockImplementation(async ({ where }: { where: { userId: string } }) =>
+      where.userId === "friend" ? null : { isPublic: false });
+    await POST(post({ body: "again" }), ctx);
+    expect(db.comment.create.mock.calls[2][0].data.authorName).toBe("Real Name");
+
+    // a guest can't dress up as a member
+    session.userId = null;
+    await POST(post({ authorName: "@azwannismail", body: "hi", token: "t" }), ctx);
+    expect(db.comment.create.mock.calls[3][0].data.authorName).toBe("azwannismail");
   });
 
   it("keep replies inside the thread they belong to", async () => {
