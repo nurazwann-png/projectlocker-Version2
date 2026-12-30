@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useSession } from "@/lib/session";
 import type { Project, ProjectStatus } from "@/types/project";
 import type { ProfileData, ProfileLinks } from "@/hooks/useProfile";
 import ProjectCard from "./ProjectCard";
@@ -18,7 +20,7 @@ import Cover from "./Cover";
 import ThemePicker from "./ThemePicker";
 import { useT, type TKey } from "@/lib/i18n";
 import { formatDate, monogram, pad } from "@/lib/projectMeta";
-import { IArrowUpRight, IDownload, IEye, IGithub, ILock, LockerMark } from "./icons";
+import { IArrowLeft, IArrowUpRight, IDownload, IEye, IGithub, ILock, LockerMark } from "./icons";
 
 type ViewMode = "grid" | "list" | "timeline";
 
@@ -80,6 +82,27 @@ export function toPortfolio(p: Record<string, unknown>, rows: unknown, extra: Pa
   };
 }
 
+/** Goes back to the previous page; opened straight from a link, it goes to the locker (signed in) or the home page. */
+function BackButton({ className = "v-btn v-btn-sm v-btn-quiet", label }: { className?: string; label?: boolean }) {
+  const t = useT();
+  const router = useRouter();
+  const { isSignedIn } = useSession();
+  const fallback = isSignedIn ? "/" : "/landing";
+  return (
+    <button
+      type="button"
+      className={className}
+      onClick={() => {
+        const sameSite = !!document.referrer && new URL(document.referrer).origin === location.origin;
+        if (sameSite && window.history.length > 1) router.back();
+        else router.push(fallback);
+      }}
+    >
+      <IArrowLeft /> <span className={label ? undefined : "v-hide-xs"}>{t("pdf.back")}</span>
+    </button>
+  );
+}
+
 function Shell({ path, children }: { path: string; children: ReactNode }) {
   return (
     <div className="vault">
@@ -92,7 +115,10 @@ function Shell({ path, children }: { path: string; children: ReactNode }) {
             <span className="v-brand-name">Project Locker</span>
             <span className="v-brand-path">{path}</span>
           </Link>
-          <ThemePicker />
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <ThemePicker />
+            <BackButton />
+          </div>
         </div>
       </nav>
       {children}
@@ -110,6 +136,7 @@ export default function PortfolioView({ state, path, banner, viewerId, onView, o
   onProjectOpen?: (projectId: string) => void;
 }) {
   const t = useT();
+  const { isSignedIn } = useSession();
   if (state.kind === "loading") return (
     <Shell path={path}>
       <div style={{ minHeight: "70vh", display: "grid", placeItems: "center", position: "relative", zIndex: 1 }}>
@@ -130,7 +157,10 @@ export default function PortfolioView({ state, path, banner, viewerId, onView, o
           </div>
           <h1 className="v-dialog-title" style={{ marginTop: 18 }}>{t(state.title)}</h1>
           <p style={{ color: "var(--v-muted)", marginTop: 10, lineHeight: 1.6 }}>{t(state.sub)}</p>
-          <Link href="/landing" className="v-btn" style={{ marginTop: 22 }}>{t("px.makeOwn").replace(" →", "")} <IArrowUpRight /></Link>
+          <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 22 }}>
+            <BackButton className="v-btn v-btn-primary" label />
+            {!isSignedIn && <Link href="/landing" className="v-btn">{t("px.makeOwn").replace(" →", "")} <IArrowUpRight /></Link>}
+          </div>
         </div>
       </div>
     </Shell>
