@@ -1224,3 +1224,8 @@ div.ev-media { background: #000; cursor: default; }
 .ev-carousel .ev-focus .ev-cap { justify-content: center; }
 .ev-carousel .ev-focus > div { justify-content: center; }
 @media (prefers-reduced-motion: reduce) { .cc-card { transition: none; } }
+.ev-carousel + .ev-carousel { margin-top: 26px; padding-top: 26px; border-top: 1px solid var(--v-line); }
+.ev-carousel-head { display: flex; align-items: baseline; justify-content: center; gap: 10px; }
+.ev-carousel-head .v-mono { font-size: 12px; color: var(--v-faint); }
+.ev-carousel.is-video .cc-card { background: #000; }
+.cc-play.is-corner { inset: auto 10px 10px auto; width: 34px; height: 34px; border-radius: 50%; font-size: 13px; background: rgba(0,0,0,0.5); }

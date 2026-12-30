@@ -16,17 +16,19 @@ const STEP = 24; // degrees between panels around the (inside of the) cylinder
  * turned towards you, larger, faded and grey. Arrows, swipe, keys or a click on a side photo
  * bring it to the middle; clicking the middle one opens it. Turns on its own until touched.
  */
-export default function CurvedCarousel({ items, focus, onFocus, onOpen, labels }: {
+export default function CurvedCarousel({ items, focus, onFocus, onOpen, labels, playFocused }: {
   items: CarouselItem[];
   focus: number;
   onFocus: (index: number) => void;
   onOpen: (index: number) => void;
   labels: { prev: string; next: string; pause: string; play: string; hint: string };
+  /** Videos: the middle one plays silently on a loop as a preview. */
+  playFocused?: boolean;
 }) {
   const n = items.length;
   const boxRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(900);
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(!playFocused); // videos stay put so the preview can play
   const [hover, setHover] = useState(false);
   const dragRef = useRef<{ x: number; dx: number } | null>(null);
   const [dragDx, setDragDx] = useState(0);
@@ -54,8 +56,9 @@ export default function CurvedCarousel({ items, focus, onFocus, onOpen, labels }
   const go = (d: number) => { setPlaying(false); onFocus((focus + d + n) % n); };
 
   // Geometry
-  const W = Math.round(Math.min(300, Math.max(150, width * 0.27)));
-  const H = Math.round(W * 1.22);
+  // Photos: tall cards. Videos: wide 16:9 cards.
+  const W = playFocused ? Math.round(Math.min(420, Math.max(200, width * 0.36))) : Math.round(Math.min(300, Math.max(150, width * 0.27)));
+  const H = Math.round(playFocused ? W * 0.5625 : W * 1.22);
   const R = (W + 18) / ((STEP * Math.PI) / 180);
   const pxPerStep = W + 18;
   const live = dragDx / pxPerStep; // how far a drag has moved the strip, in panels
@@ -95,7 +98,7 @@ export default function CurvedCarousel({ items, focus, onFocus, onOpen, labels }
       <div
         ref={boxRef}
         className={`cc${dragDx ? " is-dragging" : ""}`}
-        style={{ height: H * 1.42 }}
+        style={{ height: H * (playFocused ? 1.7 : 1.42) }}
         tabIndex={0}
         role="listbox"
         aria-label={labels.hint}
@@ -149,7 +152,9 @@ export default function CurvedCarousel({ items, focus, onFocus, onOpen, labels }
                 }}
               >
                 {it.video ? (
-                  <><video src={`${it.src}#t=0.5`} muted preload="metadata" playsInline /><span className="cc-play">▶</span></>
+                  isFocus && playFocused
+                    ? <><video key="live" src={it.src} muted autoPlay loop playsInline preload="auto" /><span className="cc-play is-corner">▶</span></>
+                    : <><video key="still" src={`${it.src}#t=0.5`} muted preload="metadata" playsInline /><span className="cc-play">▶</span></>
                 ) : (
                   <img src={it.src} alt="" loading="lazy" draggable={false} />
                 )}
@@ -159,7 +164,7 @@ export default function CurvedCarousel({ items, focus, onFocus, onOpen, labels }
         </div>
       </div>
 
-      <div className="cc-controls">
+      {n > 1 && <div className="cc-controls">
         <button type="button" className="cc-arrow" onClick={() => go(-1)} aria-label={labels.prev}>
           <svg viewBox="0 0 64 16" aria-hidden><path d="M62 8H4M10 2 3 8l7 6" /></svg>
         </button>
@@ -169,7 +174,7 @@ export default function CurvedCarousel({ items, focus, onFocus, onOpen, labels }
         <button type="button" className="cc-arrow" onClick={() => go(1)} aria-label={labels.next}>
           <svg viewBox="0 0 64 16" aria-hidden><path d="M2 8h58M54 2l7 6-7 6" /></svg>
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -15,7 +15,7 @@ type Layout = "carousel" | "grid";
 
 const kindOf = (type: string): Exclude<Kind, "all"> => (isImage(type) ? "photo" : isVideo(type) ? "video" : "doc");
 const LAYOUT_KEY = "locker-evidence-layout";
-const MIN_CAROUSEL = 2; // a single photo needs no carousel
+const MIN_CAROUSEL = 1;
 
 /** All achievement materials in one place: photos and videos (on a curved carousel or a grid) plus documents. */
 export default function EvidenceView({ projectIds, onOpenProject }: {
@@ -29,8 +29,9 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
   const [layout, setLayoutState] = useState<Layout>("carousel");
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
-  const [viewer, setViewer] = useState<number | null>(null);
-  const [focus, setFocus] = useState(0);
+  const [viewer, setViewer] = useState<{ list: Item[]; start: number } | null>(null);
+  const [photoFocus, setPhotoFocus] = useState(0);
+  const [videoFocus, setVideoFocus] = useState(0);
 
   useEffect(() => {
     try { if (localStorage.getItem(LAYOUT_KEY) === "grid") setLayoutState("grid"); } catch { /* private mode */ }
@@ -70,10 +71,12 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
 
   const media = useMemo(() => items.filter((i) => kindOf(i.file.contentType) !== "doc" && (kind === "all" || kind === kindOf(i.file.contentType))), [items, kind]);
   const docs = items.filter((i) => kindOf(i.file.contentType) === "doc" && (kind === "all" || kind === "doc"));
+  const photos = useMemo(() => media.filter((i) => kindOf(i.file.contentType) === "photo"), [media]);
+  const videos = useMemo(() => media.filter((i) => kindOf(i.file.contentType) === "video"), [media]);
   const useCarousel = layout === "carousel" && media.length >= MIN_CAROUSEL;
 
-  // Keep the focused cabin valid when the list changes
-  useEffect(() => { setFocus(0); }, [project, kind]);
+  // Start each carousel from the first item when the list changes
+  useEffect(() => { setPhotoFocus(0); setVideoFocus(0); }, [project, kind]);
 
   const captionOf = useCallback((i: Item) => i.file.caption || i.ach.projectTitle, []);
 
@@ -123,7 +126,43 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
   }
 
   const KINDS: Kind[] = ["all", "photo", "video", "doc"];
-  const focused = media[Math.min(focus, media.length - 1)];
+
+  // One curved carousel (photos or videos) with the caption of the middle item underneath
+  function carousel(which: "photo" | "video", list: Item[], focusAt: number, setFocusAt: (n: number) => void) {
+    const at = Math.min(focusAt, list.length - 1);
+    const cur = list[at];
+    return (
+      <section className={`ev-carousel is-${which}`} aria-label={t(`ev.kind.${which}` as TKey)}>
+        {kind === "all" && photos.length > 0 && videos.length > 0 && (
+          <div className="ev-carousel-head">
+            <span className="v-eyebrow">{t(`ev.kind.${which}` as TKey)}</span>
+            <span className="v-mono">{String(list.length).padStart(2, "0")}</span>
+          </div>
+        )}
+        <CurvedCarousel
+          key={`${which}|${project}|${kind}`}
+          items={list.map((i) => ({ key: i.file.id, src: i.file.url, label: captionOf(i), video: which === "video" }))}
+          focus={at}
+          onFocus={setFocusAt}
+          onOpen={(n) => setViewer({ list, start: n })}
+          playFocused={which === "video"}
+          labels={{ prev: t("ev.prev"), next: t("ev.next"), pause: t("ev.pause"), play: t("ev.play"), hint: t(which === "video" ? "ev.videoHint" : "ev.carouselHint") }}
+        />
+        {cur && (
+          <div className="ev-focus" aria-live="polite">
+            <span className="v-mono ev-focus-no">{String(at + 1).padStart(2, "0")} / {String(list.length).padStart(2, "0")}</span>
+            {caption(cur, true)}
+            <button type="button" className="ev-meta" onClick={() => onOpenProject(cur.ach.projectId)}>{cur.ach.projectTitle} · {meta(cur)}</button>
+            <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
+              <button type="button" className="v-btn v-btn-sm v-btn-primary" onClick={() => setViewer({ list, start: at })}>{t(which === "video" ? "ev.watch" : "ev.viewFull")}</button>
+              <button type="button" className="v-btn v-btn-sm" onClick={() => onOpenProject(cur.ach.projectId)}>{t("ev.openProject")} <IArrowUpRight /></button>
+            </div>
+            <p className="v-hint" style={{ marginTop: 16 }}>{t(which === "video" ? "ev.videoHint" : "ev.carouselHint")}</p>
+          </div>
+        )}
+      </section>
+    );
+  }
 
   return (
     <div className="ev-wrap">
@@ -153,30 +192,8 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
         </div>
       </div>
 
-      {media.length > 0 && useCarousel && (
-        <div className="ev-carousel">
-          <CurvedCarousel
-            key={`${project}|${kind}`}
-            items={media.map((i) => ({ key: i.file.id, src: i.file.url, label: captionOf(i), video: isVideo(i.file.contentType) }))}
-            focus={Math.min(focus, media.length - 1)}
-            onFocus={setFocus}
-            onOpen={setViewer}
-            labels={{ prev: t("ev.prev"), next: t("ev.next"), pause: t("ev.pause"), play: t("ev.play"), hint: t("ev.carouselHint") }}
-          />
-          {focused && (
-            <div className="ev-focus" aria-live="polite">
-              <span className="v-mono ev-focus-no">{String(Math.min(focus, media.length - 1) + 1).padStart(2, "0")} / {String(media.length).padStart(2, "0")}</span>
-              {caption(focused, true)}
-              <button type="button" className="ev-meta" onClick={() => onOpenProject(focused.ach.projectId)}>{focused.ach.projectTitle} · {meta(focused)}</button>
-              <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
-                <button type="button" className="v-btn v-btn-sm v-btn-primary" onClick={() => setViewer(Math.min(focus, media.length - 1))}>{t("ev.viewFull")}</button>
-                <button type="button" className="v-btn v-btn-sm" onClick={() => onOpenProject(focused.ach.projectId)}>{t("ev.openProject")} <IArrowUpRight /></button>
-              </div>
-              <p className="v-hint" style={{ marginTop: 16 }}>{t("ev.carouselHint")}</p>
-            </div>
-          )}
-        </div>
-      )}
+      {useCarousel && photos.length > 0 && carousel("photo", photos, photoFocus, setPhotoFocus)}
+      {useCarousel && videos.length > 0 && carousel("video", videos, videoFocus, setVideoFocus)}
 
       {media.length > 0 && !useCarousel && (
         <div className="ev-grid">
@@ -185,7 +202,7 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
               {isVideo(i.file.contentType) ? (
                 <div className="ev-media"><video src={i.file.url} controls preload="metadata" /></div>
               ) : (
-                <button type="button" className="ev-media" onClick={() => setViewer(n)} aria-label={captionOf(i)}>
+                <button type="button" className="ev-media" onClick={() => setViewer({ list: media, start: n })} aria-label={captionOf(i)}>
                   <img src={i.file.url} alt={captionOf(i)} loading="lazy" />
                 </button>
               )}
@@ -216,8 +233,8 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
         </div>
       )}
 
-      {viewer !== null && media[viewer] && (
-        <Lightbox items={media} start={viewer} captionOf={captionOf} meta={meta} onClose={() => setViewer(null)} />
+      {viewer && viewer.list[viewer.start] && (
+        <Lightbox items={viewer.list} start={viewer.start} captionOf={captionOf} meta={meta} onClose={() => setViewer(null)} />
       )}
     </div>
   );
