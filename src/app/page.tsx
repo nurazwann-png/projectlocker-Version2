@@ -23,10 +23,10 @@ import { formatDate, monogram, pad } from "@/lib/projectMeta";
 import { useT, type TKey } from "@/lib/i18n";
 import {
   IArrowLeft, IArrowUpRight, ICheck, IDownload, IEdit, IGrid, IList, IPin, IPlus,
-  ISelect, IShare, IUsers, ITimeline, IGallery, ITrash, IUpload, IX, LockerMark,
+  ISelect, IShare, IUsers, ITimeline, ITrash, IUpload, IX, LockerMark,
 } from "@/components/icons";
 
-type ViewMode = "grid" | "list" | "timeline" | "evidence";
+type ViewMode = "grid" | "list" | "timeline";
 const MILESTONES: Record<number, TKey> = { 1: "ms.1", 5: "ms.5", 10: "ms.10", 25: "ms.25", 50: "ms.50" };
 
 export default function DashboardPage() {
@@ -45,6 +45,9 @@ export default function DashboardPage() {
   const [statusFilter, setStatusFilter] = useState<ProjectStatus | "">("");
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [viewMode, setViewModeState] = useState<ViewMode>("grid");
+  // The index has two tabs: the projects themselves, and the evidence (achievement materials) behind them.
+  const [section, setSection] = useState<"projects" | "evidence">("projects");
+  const [evidenceCount, setEvidenceCount] = useState<number | null>(null);
   const [tagFilter, setTagFilter] = useState<string>("");
   const [detailProject, setDetailProject] = useState<Project | null>(null);
   const [sort, setSort] = useState<SortOption>("newest");
@@ -61,14 +64,21 @@ export default function DashboardPage() {
   const importInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (mode !== "cloud" || detailProject) return;
+    fetch("/api/achievements", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: { files: unknown[] }[]) => setEvidenceCount(Array.isArray(list) ? list.reduce((n, a) => n + a.files.length, 0) : 0))
+      .catch(() => {});
+  }, [mode, detailProject]);
+
+  useEffect(() => {
     if (profileHydrated && profile.preferredView) setViewModeState(profile.preferredView);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileHydrated]);
 
   function setViewMode(next: ViewMode) {
     setViewModeState(next);
-    // Evidence is a page of its own, not a way to lay out projects, so it isn't remembered as the default.
-    if (next !== "evidence") setPreferredView(next);
+    setPreferredView(next);
   }
 
   useEffect(() => {
@@ -328,12 +338,25 @@ export default function DashboardPage() {
         <div className="v-section-head">
           <div>
             <span className="v-eyebrow">{t("index.eyebrow")}</span>
-            <h2 className="v-section-title">
-              {t("index.title")}
-              {hasProjects && <sup>{pad(displayed.length)}/{pad(projects.length)}</sup>}
-            </h2>
+            {mode === "cloud" && hasProjects ? (
+              <div className="v-index-tabs" role="tablist" aria-label={t("index.eyebrow")}>
+                <button type="button" role="tab" aria-selected={section === "projects"} onClick={() => setSection("projects")} className="v-section-title">
+                  {t("index.title")}
+                  <sup>{pad(displayed.length)}/{pad(projects.length)}</sup>
+                </button>
+                <button type="button" role="tab" aria-selected={section === "evidence"} onClick={() => setSection("evidence")} className="v-section-title">
+                  {t("view.evidence")}
+                  {evidenceCount !== null && <sup>{pad(evidenceCount)}</sup>}
+                </button>
+              </div>
+            ) : (
+              <h2 className="v-section-title">
+                {t("index.title")}
+                {hasProjects && <sup>{pad(displayed.length)}/{pad(projects.length)}</sup>}
+              </h2>
+            )}
           </div>
-          <div className="v-actions">
+          {section === "projects" && <div className="v-actions">
             {hasProjects && (
               <button onClick={() => { setBulkMode((v) => !v); setSelected(new Set()); }} className="v-btn v-btn-sm" aria-pressed={bulkMode}>
                 <ISelect /> {bulkMode ? t("common.done") : t("index.select")}
@@ -343,13 +366,13 @@ export default function DashboardPage() {
             <input ref={importInputRef} type="file" accept=".json" className="hidden" onChange={handleImport} />
             <button onClick={() => importInputRef.current?.click()} className="v-btn v-btn-sm"><IUpload /> {t("index.import")}</button>
             <div className="v-seg" role="group" aria-label="View mode">
-              {([["grid", IGrid, "view.grid"], ["list", IList, "view.list"], ["timeline", ITimeline, "view.timeline"], ["evidence", IGallery, "view.evidence"]] as const).map(([m, Icon, label]) => (
+              {([["grid", IGrid, "view.grid"], ["list", IList, "view.list"], ["timeline", ITimeline, "view.timeline"]] as const).map(([m, Icon, label]) => (
                 <button key={m} onClick={() => setViewMode(m)} aria-pressed={viewMode === m} title={t(label)} aria-label={t(label)}>
                   <Icon />
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
         </div>
 
         {hasProjects && (
@@ -396,7 +419,7 @@ export default function DashboardPage() {
             <p style={{ color: "var(--v-muted)", marginTop: 12 }}>{t("empty.noMatchSub")}</p>
             <button onClick={clearFilters} className="v-btn" style={{ marginTop: 22 }}>{t("empty.clear")}</button>
           </div>
-        ) : viewMode === "evidence" ? (
+        ) : section === "evidence" ? (
           <EvidenceView
             key={displayKey}
             projectIds={new Set(displayed.map((p) => p.id))}

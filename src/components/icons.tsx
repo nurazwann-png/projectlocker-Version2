@@ -20,7 +20,6 @@ export const ISearch = (p: P) => <svg {...base(p)}><circle cx="11" cy="11" r="7"
 export const IGrid = (p: P) => <svg {...base(p)}><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" /></svg>;
 export const IList = (p: P) => <svg {...base(p)}><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></svg>;
 export const ITimeline = (p: P) => <svg {...base(p)}><path d="M6 3v18" /><circle cx="6" cy="8" r="1.8" fill="currentColor" /><circle cx="6" cy="16" r="1.8" fill="currentColor" /><path d="M11 8h9M11 16h6" /></svg>;
-export const IGallery = (p: P) => <svg {...base(p)}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m21 16-5-5-8 9" /></svg>;
 export const IPin = (p: P) => <svg {...base(p)}><path d="M9 3.5h6l-1 6.5 3.5 3.5h-11L10 10 9 3.5Z" /><path d="M12 13.5V21" /></svg>;
 export const IEdit = (p: P) => <svg {...base(p)}><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg>;
 export const ICopy = (p: P) => <svg {...base(p)}><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2" /><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5" /></svg>;

@@ -1176,3 +1176,12 @@ div.ev-media { background: #000; cursor: default; }
 .ev-lb-nav.is-prev { left: 12px; }
 .ev-lb-nav.is-next { right: 12px; }
 @media (max-width: 640px) { .ev-lightbox { padding: 56px 8px; } .ev-lb-nav { width: 36px; height: 52px; } }
+
+/* ── Index tabs: All projects / Evidence ── */
+.v-index-tabs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 28px; }
+.v-index-tabs button { position: relative; background: none; border: 0; padding: 0 0 10px; cursor: pointer; color: var(--v-faint); transition: color .2s; text-align: left; }
+.v-index-tabs button:hover { color: var(--v-muted); }
+.v-index-tabs button[aria-selected="true"] { color: var(--v-text); }
+.v-index-tabs button::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 3px; background: linear-gradient(90deg, var(--v-c1), var(--v-c2), var(--v-c3)); transform: scaleX(0); transform-origin: left; transition: transform .25s ease; }
+.v-index-tabs button[aria-selected="true"]::after { transform: scaleX(1); }
+.v-index-tabs button:not([aria-selected="true"]) sup { color: var(--v-faint); }
