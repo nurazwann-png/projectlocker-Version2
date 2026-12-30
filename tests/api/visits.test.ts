@@ -138,3 +138,10 @@ describe("who can see the numbers", () => {
     expect(d.daily).toHaveLength(30);
   });
 });
+
+describe("analytics page data", () => {
+  it("is only for signed-in owners", async () => {
+    const { GET } = await import("@/app/api/analytics/route");
+    expect((await GET(new Request("http://localhost/api/analytics?days=30"))).status).toBe(401);
+  });
+});

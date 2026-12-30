@@ -16,7 +16,7 @@ import ProjectModal from "@/components/ProjectModal";
 import ProjectDetailModal from "@/components/ProjectDetailModal";
 import SearchBar, { type SortOption } from "@/components/SearchBar";
 import ActivityHeatmap from "@/components/ActivityHeatmap";
-import PopularProjects from "@/components/PopularProjects";
+import AnalyticsView from "@/components/AnalyticsView";
 import TagCloud from "@/components/TagCloud";
 import TimelineView from "@/components/TimelineView";
 import EvidenceView from "@/components/EvidenceView";
@@ -58,11 +58,18 @@ export default function DashboardPage() {
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [viewMode, setViewModeState] = useState<ViewMode>("grid");
   // The index has two tabs: the projects themselves, and the evidence (achievement materials) behind them.
-  const [section, setSection] = useState<"projects" | "evidence">("projects");
+  const [section, setSection] = useState<"projects" | "evidence" | "analytics">("projects");
   const [evidenceCount, setEvidenceCount] = useState<number | null>(null);
   const [tagFilter, setTagFilter] = useState<string>("");
   const [detailProject, setDetailProject] = useState<Project | null>(null);
   const [popularId, setPopularId] = useState<string | null>(null);
+  useEffect(() => {
+    if (mode !== "cloud" || !projects.length) return;
+    fetch("/api/projects/popular?days=30", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setPopularId(d?.popular ?? null))
+      .catch(() => {});
+  }, [mode, projects.length]);
   const [sort, setSort] = useState<SortOption>("newest");
   const [undoToast, setUndoToast] = useState<{ project: Project; timeoutId: ReturnType<typeof setTimeout> } | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
@@ -351,12 +358,6 @@ export default function DashboardPage() {
 
         {hasProjects && <ActivityHeatmap projects={projects} onOpen={setDetailProject} />}
 
-        {hasProjects && mode === "cloud" && (
-          <PopularProjects
-            onPopular={setPopularId}
-            onOpen={(id) => { const p = projects.find((x) => x.id === id); if (p) setDetailProject(p); }}
-          />
-        )}
 
         {hasProjects && <StaleReminder projects={projects} onEdit={openEditModal} />}
 
@@ -373,6 +374,9 @@ export default function DashboardPage() {
                 <button type="button" role="tab" aria-selected={section === "evidence"} onClick={() => setSection("evidence")} className="v-section-title">
                   {t("view.evidence")}
                   {evidenceCount !== null && <sup>{pad(evidenceCount)}</sup>}
+                </button>
+                <button type="button" role="tab" aria-selected={section === "analytics"} onClick={(e) => { setSection("analytics"); e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }); }} className="v-section-title">
+                  {t("view.analytics")}
                 </button>
               </div>
             ) : (
@@ -438,6 +442,8 @@ export default function DashboardPage() {
               </div>
             ))}
           </div>
+        ) : section === "analytics" && hasProjects ? (
+          <AnalyticsView onOpenProject={(id) => { const p = projects.find((x) => x.id === id); if (p) setDetailProject(p); }} />
         ) : projects.length === 0 ? (
           <EmptyLocker onAdd={openAddModal} />
         ) : displayed.length === 0 ? (
