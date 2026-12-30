@@ -94,8 +94,12 @@ function BackButton({ className = "v-btn v-btn-sm v-btn-quiet", label }: { class
       type="button"
       className={className}
       onClick={() => {
+        // In-app moves (Community → profile) don't update document.referrer, so ask the
+        // browser's Navigation API whether the previous page is ours; older browsers use the referrer.
+        const nav = (window as unknown as { navigation?: { canGoBack?: boolean } }).navigation;
         const sameSite = !!document.referrer && new URL(document.referrer).origin === location.origin;
-        if (sameSite && window.history.length > 1) router.back();
+        const canGoBack = typeof nav?.canGoBack === "boolean" ? nav.canGoBack : sameSite && window.history.length > 1;
+        if (canGoBack) router.back();
         else router.push(fallback);
       }}
     >
