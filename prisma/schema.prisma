@@ -77,6 +77,8 @@ model Project {
   // Data security measures taken (ids from src/lib/security.ts) and the owner's own note.
   securityMeasures Json?
   securityNotes    String?
+  // Hosting and monitoring/care answers from the project form (shape in src/lib/techDetails.ts).
+  techDetails      Json?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

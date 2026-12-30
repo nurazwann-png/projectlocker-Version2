@@ -6,8 +6,9 @@ import StatusBadge from "./StatusBadge";
 import CommentSection from "./CommentSection";
 import Cover from "./Cover";
 import { formatDate, healthColor, healthScore, pad } from "@/lib/projectMeta";
-import { IArrowUpRight, ICheck, IEdit, IEye, IGithub, ILock, IPlus, IShield, ITrophy, IUnlock, IX } from "./icons";
+import { IActivity, IArrowUpRight, ICheck, IEdit, IEye, IGithub, ILock, IPlus, IServer, IShield, ITrophy, IUnlock, IX } from "./icons";
 import type { TKey } from "@/lib/i18n";
+import { hasCare, hasHosting, type TechDetails } from "@/lib/techDetails";
 import AchievementForm from "./AchievementForm";
 import AchievementList from "./AchievementList";
 import type { AchievementData } from "@/lib/achievements";
@@ -45,6 +46,34 @@ function relativeTime(dateStr: string): string {
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours}h ago`;
   return `${Math.floor(hours / 24)}d ago`;
+}
+
+/** Label/value rows for the hosting and care answers. */
+function TechRows({ rows }: { rows: [string, string | undefined][] }) {
+  const shown = rows.filter(([, v]) => v);
+  return (
+    <dl className="v-tech-rows">
+      {shown.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+    </dl>
+  );
+}
+
+function techSections(d: TechDetails, t: (k: TKey) => string) {
+  const label = (group: string, ids?: string[]) => (ids?.length ? ids.map((id) => t(`td.${group}.${id}` as TKey)).join(" · ") : undefined);
+  const host = d.host === "other" ? d.hostOther || t("td.host.other") : label("host", d.host ? [d.host] : []);
+  return {
+    hosting: [
+      [t("td.hostQ"), host],
+      [t("td.appTypesQ"), label("appTypes", d.appTypes)],
+      [t("td.domainQ"), label("domain", d.domain ? [d.domain] : [])],
+    ] as [string, string | undefined][],
+    care: [
+      [t("td.monitoringQ"), label("monitoring", d.monitoring)],
+      [t("td.backupQ"), label("backup", d.backup ? [d.backup] : [])],
+      [t("td.updatesQ"), label("updates", d.updates ? [d.updates] : [])],
+      [t("td.usersQ"), label("users", d.users ? [d.users] : [])],
+    ] as [string, string | undefined][],
+  };
 }
 
 function NotesContent({ text }: { text: string }) {
@@ -272,6 +301,26 @@ export default function ProjectDetailModal({
               </div>
             </div>
           )}
+
+          {(hasHosting(project.techDetails) || hasCare(project.techDetails)) && (() => {
+            const sec = techSections(project.techDetails, t);
+            return (
+              <div className="v-block v-tech-grid">
+                {hasHosting(project.techDetails) && (
+                  <div>
+                    <div className="v-block-head"><span className="v-eyebrow"><IServer style={{ width: 13, height: 13, verticalAlign: -2, marginRight: 6 }} />{t("detail.hosting")}</span></div>
+                    <TechRows rows={sec.hosting} />
+                  </div>
+                )}
+                {hasCare(project.techDetails) && (
+                  <div>
+                    <div className="v-block-head"><span className="v-eyebrow"><IActivity style={{ width: 13, height: 13, verticalAlign: -2, marginRight: 6 }} />{t("detail.care")}</span></div>
+                    <TechRows rows={sec.care} />
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {((project.securityMeasures?.length ?? 0) > 0 || (!readOnly && project.securityNotes)) && (
             <div className="v-block">

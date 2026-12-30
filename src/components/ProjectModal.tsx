@@ -5,6 +5,7 @@ import type { Project, ProjectFormData, ProjectStatus } from "@/types/project";
 import { STATUS_CLASS } from "@/lib/projectMeta";
 import { ICamera, ICheck, IGlobe, IPlus, IX } from "./icons";
 import { SECURITY_MEASURES } from "@/lib/security";
+import { CareFields, HostingFields } from "./TechDetailsFields";
 import { useT, type TKey } from "@/lib/i18n";
 import { liveScreenshotUrl } from "./Cover";
 import { uploadImage } from "@/lib/uploadImage";
@@ -22,6 +23,7 @@ const EMPTY_FORM: ProjectFormData = {
   features: [],
   securityMeasures: [],
   securityNotes: "",
+  techDetails: {},
 };
 
 interface ProjectModalProps {
@@ -78,7 +80,7 @@ export default function ProjectModal({ isOpen, project, onClose, onSave }: Proje
     if (project) {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { id: _id, createdAt: _ca, ...rest } = project;
-      setForm({ ...EMPTY_FORM, ...rest, features: rest.features ?? [], securityMeasures: rest.securityMeasures ?? [], securityNotes: rest.securityNotes ?? "" });
+      setForm({ ...EMPTY_FORM, ...rest, features: rest.features ?? [], securityMeasures: rest.securityMeasures ?? [], securityNotes: rest.securityNotes ?? "", techDetails: rest.techDetails ?? {} });
     } else {
       setForm(EMPTY_FORM);
     }
@@ -171,29 +173,7 @@ export default function ProjectModal({ isOpen, project, onClose, onSave }: Proje
             </Field>
           </Section>
 
-          <Section no="03" title={t("form.security")} hint={t("form.securityHint")}>
-            <Field label={t("form.securityMeasures")} required hint={t("form.securityPick")} error={errors.securityMeasures && t(errors.securityMeasures)}>
-              <div className={`v-sec-pick${errors.securityMeasures ? " is-error" : ""}`} role="group" aria-label={t("form.securityMeasures")}>
-                {SECURITY_MEASURES.map((m) => {
-                  const on = form.securityMeasures.includes(m);
-                  return (
-                    <button key={m} type="button" aria-pressed={on} className={on ? "is-on" : ""}
-                      onClick={() => {
-                        set("securityMeasures", on ? form.securityMeasures.filter((x) => x !== m) : [...form.securityMeasures, m]);
-                      }}>
-                      <span className="v-sec-box">{on && <ICheck />}</span>{t(`secm.${m}` as TKey)}
-                    </button>
-                  );
-                })}
-              </div>
-            </Field>
-            <Field label={t("form.securityNotes")}>
-              <textarea value={form.securityNotes} rows={3} maxLength={1000} className="v-input" placeholder={t("form.securityNotesPh")}
-                onChange={(e) => { set("securityNotes", e.target.value); setErrors((prev) => ({ ...prev, securityMeasures: undefined })); }} />
-            </Field>
-          </Section>
-
-          <Section no="04" title={t("form.stack")} hint={t("form.stackHint")}>
+          <Section no="03" title={t("form.stack")} hint={t("form.stackHint")}>
             <Field label={t("form.tech")} required error={errors.techStack && t(errors.techStack)}>
               <div className={`v-taginput${errors.techStack ? " is-error" : ""}`} onClick={() => tagInputRef.current?.focus()}>
                 {form.techStack.map((tag) => (
@@ -216,7 +196,37 @@ export default function ProjectModal({ isOpen, project, onClose, onSave }: Proje
             </Field>
           </Section>
 
-          <Section no="05" title={t("form.links")} hint={t("form.linksHint")}>
+          <Section no="04" title={t("form.hosting")} hint={t("form.hostingHint")}>
+            <HostingFields value={form.techDetails} onChange={(v) => set("techDetails", v)} />
+          </Section>
+
+          <Section no="05" title={t("form.security")} hint={t("form.securityHint")}>
+            <Field label={t("form.securityMeasures")} required hint={t("form.securityPick")} error={errors.securityMeasures && t(errors.securityMeasures)}>
+              <div className={`v-sec-pick${errors.securityMeasures ? " is-error" : ""}`} role="group" aria-label={t("form.securityMeasures")}>
+                {SECURITY_MEASURES.map((m) => {
+                  const on = form.securityMeasures.includes(m);
+                  return (
+                    <button key={m} type="button" aria-pressed={on} className={on ? "is-on" : ""}
+                      onClick={() => {
+                        set("securityMeasures", on ? form.securityMeasures.filter((x) => x !== m) : [...form.securityMeasures, m]);
+                      }}>
+                      <span className="v-sec-box">{on && <ICheck />}</span>{t(`secm.${m}` as TKey)}
+                    </button>
+                  );
+                })}
+              </div>
+            </Field>
+            <Field label={t("form.securityNotes")}>
+              <textarea value={form.securityNotes} rows={3} maxLength={1000} className="v-input" placeholder={t("form.securityNotesPh")}
+                onChange={(e) => { set("securityNotes", e.target.value); setErrors((prev) => ({ ...prev, securityMeasures: undefined })); }} />
+            </Field>
+          </Section>
+
+          <Section no="06" title={t("form.care")} hint={t("form.careHint")}>
+            <CareFields value={form.techDetails} onChange={(v) => set("techDetails", v)} />
+          </Section>
+
+          <Section no="07" title={t("form.links")} hint={t("form.linksHint")}>
             <Field label={t("form.liveUrl")}>
               <input type="url" value={form.liveUrl} onChange={(e) => set("liveUrl", e.target.value)} placeholder="https://" className="v-input" />
             </Field>
@@ -225,7 +235,7 @@ export default function ProjectModal({ isOpen, project, onClose, onSave }: Proje
             </Field>
           </Section>
 
-          <Section no="06" title={t("form.cover")} hint={t("form.coverHint")}>
+          <Section no="08" title={t("form.cover")} hint={t("form.coverHint")}>
             <button type="button" className="v-dropzone" onClick={() => thumbnailInputRef.current?.click()} disabled={thumbnailUploading}>
               {form.thumbnail ? (
                 <img src={form.thumbnail} alt="Cover preview" />
@@ -253,7 +263,7 @@ export default function ProjectModal({ isOpen, project, onClose, onSave }: Proje
             <input ref={thumbnailInputRef} type="file" accept="image/*" className="hidden" onChange={handleThumbnailUpload} />
           </Section>
 
-          <Section no="07" title={t("form.highlights")} hint={t("form.highlightsHint")}>
+          <Section no="09" title={t("form.highlights")} hint={t("form.highlightsHint")}>
             {form.features.map((f, i) => (
               <div key={i} className="v-feature-row">
                 <span className="v-feature-no">{String(i + 1).padStart(2, "0")}</span>
