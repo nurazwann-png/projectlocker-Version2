@@ -39,7 +39,7 @@ export async function loadPublicEvidence(userId: string) {
   return list.filter((a) => titles.has(a.projectId)).map((a) => ({ ...a, isPublic: true, projectTitle: titles.get(a.projectId)! }));
 }
 
-/** Projects as visitors see them: no repo links, locked notes stripped. */
+/** Projects as visitors see them: no repo links and no notes (notes are always private, locked or not). */
 export async function loadPublicProjects(userId: string) {
   const projects = await prisma.project.findMany({
     where: { userId },
@@ -48,9 +48,9 @@ export async function loadPublicProjects(userId: string) {
       id: true, title: true, description: true, status: true,
       liveUrl: true, techStack: true, tags: true,
       deploymentDate: true, coverImage: true, pinned: true, securityMeasures: true, techDetails: true, impact: true,
-      notesLocked: true, notes: true,
+      notesLocked: true,
       createdAt: true, updatedAt: true,
     },
   });
-  return projects.map(({ notes, notesLocked, ...rest }) => ({ ...rest, notesLocked, notes: notesLocked ? null : notes }));
+  return projects.map((p) => ({ ...p, notes: null }));
 }

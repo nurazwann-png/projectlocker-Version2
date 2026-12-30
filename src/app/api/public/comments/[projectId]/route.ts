@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { canViewProfile } from "@/lib/access";
+import { clientIp, tooManyAttempts } from "@/lib/rateLimit";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
@@ -63,29 +65,66 @@ export async function GET(_req: Request, { params }: { params: Promise<{ project
   return NextResponse.json([]);
 }
 
+/**
+ * Post a comment or reply. Only people who can see the project may comment:
+ * the owner, an admin, anyone if the profile is public, members with accepted
+ * access, and guests who came through an open share link (token in the body).
+ * Replies stay inside a thread: only the owner/admin or the thread's author may reply.
+ * Signed-in members always post under their own account name.
+ */
 export async function POST(req: Request, { params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
   const { userId, isAdmin } = await auth();
-  const { authorName, body, parentId } = await req.json();
-  if (!authorName?.trim() || !body?.trim()) {
+  if (tooManyAttempts(`comment:${userId ?? clientIp(req)}`, 20)) {
+    return NextResponse.json({ error: "Too many comments" }, { status: 429 });
+  }
+  const { authorName, body, parentId, token } = await req.json().catch(() => ({}));
+  if (typeof body !== "string" || !body.trim()) {
     return NextResponse.json({ error: "Name and body required" }, { status: 400 });
   }
-  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true } });
+  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true, userId: true } });
   if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
+  const isOwner = !!userId && userId === project.userId;
+
+  // May this person see the project at all?
+  let allowed = isOwner || isAdmin;
+  if (!allowed && typeof token === "string" && token) {
+    const link = await prisma.shareLink.findUnique({ where: { token }, select: { userId: true, status: true } });
+    allowed = !!link && link.status === "active" && link.userId === project.userId;
+  }
+  if (!allowed) {
+    const owner = await prisma.profile.findUnique({ where: { userId: project.userId }, select: { isPublic: true } });
+    allowed = await canViewProfile(userId ?? null, project.userId, false, owner?.isPublic ?? false);
+  }
+  if (!allowed) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   if (parentId) {
-    const parent = await prisma.comment.findUnique({ where: { id: parentId }, select: { id: true, parentId: true } });
-    if (!parent || parent.parentId) {
+    const parent = await prisma.comment.findUnique({ where: { id: String(parentId) }, select: { projectId: true, parentId: true, authorId: true } });
+    if (!parent || parent.parentId || parent.projectId !== projectId) {
       return NextResponse.json({ error: "Invalid parent" }, { status: 400 });
     }
+    if (!isOwner && !isAdmin && (!userId || parent.authorId !== userId)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
   }
+
+  // Members post under their own name; guests type one.
+  let name = typeof authorName === "string" ? authorName.trim() : "";
+  if (userId) {
+    const [user, profile] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } }),
+      prisma.profile.findUnique({ where: { userId }, select: { username: true } }),
+    ]);
+    name = user?.name?.trim() || profile?.username || user?.email?.split("@")[0] || "Member";
+  }
+  if (!name) return NextResponse.json({ error: "Name and body required" }, { status: 400 });
 
   const comment = await prisma.comment.create({
     data: {
       projectId,
-      parentId: parentId ?? null,
+      parentId: parentId ? String(parentId) : null,
       authorId: userId ?? null,
-      authorName: authorName.trim().slice(0, 60),
+      authorName: name.slice(0, 60),
       body: body.trim().slice(0, 500),
     },
     select: { id: true, parentId: true, authorId: true, authorName: true, body: true, createdAt: true, acknowledged: true, acknowledgedAt: true },

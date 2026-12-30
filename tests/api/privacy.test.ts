@@ -1,0 +1,98 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Mock } from "vitest";
+
+const db = vi.hoisted(() => {
+  const models = new Map<string, Record<string, unknown>>();
+  const model = (name: string) => {
+    if (!models.has(name)) {
+      models.set(name, new Proxy({} as Record<string, unknown>, { get: (t, k: string) => (t[k] ??= vi.fn(async () => (k === "findMany" ? [] : null))) }));
+    }
+    return models.get(name)!;
+  };
+  return new Proxy({} as Record<string, unknown>, {
+    get: (_t, k: string) => (k === "__reset" ? () => models.clear() : model(k)),
+  }) as Record<string, Record<string, Mock>> & { __reset: () => void };
+});
+vi.mock("@/lib/prisma", () => ({ prisma: db }));
+const session = vi.hoisted(() => ({ userId: null as string | null, isAdmin: false }));
+vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), auth: async () => ({ ...session }) }));
+
+let ip = 0;
+const post = (body: unknown) =>
+  new Request("http://localhost/api/public/comments/p1", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-forwarded-for": `10.1.0.${++ip}` },
+    body: JSON.stringify(body),
+  });
+const ctx = { params: Promise.resolve({ projectId: "p1" }) };
+
+beforeEach(() => {
+  db.__reset();
+  session.userId = null; session.isAdmin = false;
+  db.project.findUnique.mockResolvedValue({ id: "p1", userId: "owner" });
+  db.comment.create.mockImplementation(async ({ data }: { data: unknown }) => data);
+});
+
+describe("project notes", () => {
+  it("are never sent to visitors, locked or not", async () => {
+    const { loadPublicProjects } = await import("@/lib/portfolio");
+    db.project.findMany.mockResolvedValue([{ id: "p1", title: "A", notesLocked: false }, { id: "p2", title: "B", notesLocked: true }]);
+    const list = await loadPublicProjects("owner");
+    expect(list.every((p) => p.notes === null)).toBe(true);
+    expect(db.project.findMany.mock.calls[0][0].select.notes).toBeUndefined();
+  });
+});
+
+describe("comments", () => {
+  it("are refused on a private profile without access", async () => {
+    const { POST } = await import("@/app/api/public/comments/[projectId]/route");
+    db.profile.findUnique.mockResolvedValue({ isPublic: false });
+    expect((await POST(post({ authorName: "Guest", body: "hi" }), ctx)).status).toBe(403);
+    session.userId = "stranger";
+    expect((await POST(post({ authorName: "x", body: "hi" }), ctx)).status).toBe(403);
+    db.shareLink.findUnique.mockResolvedValue({ userId: "owner", status: "closed" });
+    session.userId = null;
+    expect((await POST(post({ authorName: "Guest", body: "hi", token: "t" }), ctx)).status).toBe(403);
+    db.shareLink.findUnique.mockResolvedValue({ userId: "someone-else", status: "active" });
+    expect((await POST(post({ authorName: "Guest", body: "hi", token: "t" }), ctx)).status).toBe(403);
+    expect(db.comment.create).not.toHaveBeenCalled();
+  });
+
+  it("are accepted from a guest with an open share link, and from accepted members", async () => {
+    const { POST } = await import("@/app/api/public/comments/[projectId]/route");
+    db.profile.findUnique.mockResolvedValue({ isPublic: false });
+    db.shareLink.findUnique.mockResolvedValue({ userId: "owner", status: "active" });
+    expect((await POST(post({ authorName: "Cikgu Aina", body: "Bagus!", token: "t" }), ctx)).status).toBe(201);
+    expect(db.comment.create.mock.calls[0][0].data).toMatchObject({ authorId: null, authorName: "Cikgu Aina" });
+
+    session.userId = "friend";
+    db.accessRequest.findUnique.mockResolvedValue({ status: "accepted" });
+    db.user.findUnique.mockResolvedValue({ name: "Real Name", email: "f@x.my" });
+    expect((await POST(post({ authorName: "Pretend Boss", body: "hello" }), ctx)).status).toBe(201);
+    // members always post under their own name, whatever the browser sends
+    expect(db.comment.create.mock.calls[1][0].data).toMatchObject({ authorId: "friend", authorName: "Real Name" });
+  });
+
+  it("keep replies inside the thread they belong to", async () => {
+    const { POST } = await import("@/app/api/public/comments/[projectId]/route");
+    db.profile.findUnique.mockResolvedValue({ isPublic: true });
+    session.userId = "intruder";
+    db.user.findUnique.mockResolvedValue({ name: "Intruder", email: "i@x.my" });
+    db.comment.findUnique.mockResolvedValue({ projectId: "p1", parentId: null, authorId: "someone" });
+    expect((await POST(post({ body: "butting in", parentId: "c1" }), ctx)).status).toBe(403);
+    db.comment.findUnique.mockResolvedValue({ projectId: "other-project", parentId: null, authorId: "intruder" });
+    expect((await POST(post({ body: "wrong project", parentId: "c1" }), ctx)).status).toBe(400);
+    db.comment.findUnique.mockResolvedValue({ projectId: "p1", parentId: null, authorId: "intruder" });
+    expect((await POST(post({ body: "my own thread", parentId: "c1" }), ctx)).status).toBe(201);
+    session.userId = "owner";
+    db.comment.findUnique.mockResolvedValue({ projectId: "p1", parentId: null, authorId: "someone" });
+    expect((await POST(post({ body: "owner reply", parentId: "c1" }), ctx)).status).toBe(201);
+  });
+
+  it("guests can't reply to threads", async () => {
+    const { POST } = await import("@/app/api/public/comments/[projectId]/route");
+    db.profile.findUnique.mockResolvedValue({ isPublic: true });
+    db.comment.findUnique.mockResolvedValue({ projectId: "p1", parentId: null, authorId: null });
+    expect((await POST(post({ authorName: "Guest", body: "x", parentId: "c1" }), ctx)).status).toBe(403);
+  });
+});

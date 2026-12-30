@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useSession } from "@/lib/session";
+import { useShareToken } from "@/lib/shareTokenContext";
 
 interface Comment {
   id: string;
@@ -69,6 +70,7 @@ interface CommentFormProps {
 
 function CommentForm({ projectId, parentId, onPosted, onCancel, placeholder = "Write a comment…" }: CommentFormProps) {
   const { user, isLoaded } = useSession();
+  const shareToken = useShareToken();
   const accountName = user ? (user.name || user.email) : null;
   const [guestName, setGuestName] = useState(() => {
     try { return localStorage.getItem("comment-name") ?? ""; } catch { return ""; }
@@ -89,9 +91,13 @@ function CommentForm({ projectId, parentId, onPosted, onCancel, placeholder = "W
       const res = await fetch(`/api/public/comments/${projectId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ authorName: authorName.trim(), body: body.trim(), parentId: parentId ?? null }),
+        credentials: "include",
+        body: JSON.stringify({ authorName: authorName.trim(), body: body.trim(), parentId: parentId ?? null, ...(shareToken ? { token: shareToken } : {}) }),
       });
-      if (!res.ok) { setError("Failed to post. Try again."); return; }
+      if (!res.ok) {
+        setError(res.status === 403 ? "You can't comment on this project." : res.status === 429 ? "Too many comments. Wait a few minutes and try again." : "Failed to post. Try again.");
+        return;
+      }
       const comment: Comment = await res.json();
       onPosted(comment);
       setBody("");
