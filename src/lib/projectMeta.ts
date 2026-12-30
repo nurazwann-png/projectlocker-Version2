@@ -7,14 +7,41 @@ export function hashStr(s: string): number {
   return Math.abs(h);
 }
 
-export function healthScore(project: Project): number {
-  let score = 100;
-  if (project.status === "Maintenance") score -= 20;
-  if (project.status === "Deprecated") score -= 60;
+/** Up to 70 points for how the project is doing (status and age). */
+function conditionScore(project: Project): number {
+  let score = 70;
+  if (project.status === "Maintenance") score -= 15;
+  if (project.status === "Deprecated") score -= 45;
   const dateStr = project.deploymentDate?.trim() || project.createdAt;
   const ageYears = (Date.now() - new Date(dateStr).getTime()) / (365.25 * 24 * 3600 * 1000);
-  score -= Math.min(30, Math.floor(Math.max(0, ageYears) * 5));
-  return Math.max(0, Math.min(100, score));
+  score -= Math.min(20, Math.floor(Math.max(0, ageYears) * 3.5));
+  return Math.max(0, score);
+}
+
+export type HealthItem = "impact" | "hosting" | "security" | "care" | "liveUrl";
+
+/** Up to 30 bonus points, 6 for each part of the project story that's filled in. */
+export function healthChecklist(project: Project): { key: HealthItem; done: boolean; points: number }[] {
+  const d = project.techDetails ?? {};
+  const checks: [HealthItem, boolean][] = [
+    ["impact", !!(project.impact?.statement || project.impact?.who?.length)],
+    ["hosting", !!(d.host || d.database)],
+    ["security", (project.securityMeasures?.length ?? 0) > 0],
+    ["care", !!(d.monitoring?.length || d.backup || d.updates)],
+    ["liveUrl", !!project.liveUrl?.trim()],
+  ];
+  return checks.map(([key, done]) => ({ key, done, points: 6 }));
+}
+
+export function healthBreakdown(project: Project) {
+  const condition = conditionScore(project);
+  const checklist = healthChecklist(project);
+  const bonus = checklist.reduce((n, c) => n + (c.done ? c.points : 0), 0);
+  return { condition, bonus, checklist, total: Math.max(0, Math.min(100, condition + bonus)) };
+}
+
+export function healthScore(project: Project): number {
+  return healthBreakdown(project).total;
 }
 
 export function healthColor(score: number): string {

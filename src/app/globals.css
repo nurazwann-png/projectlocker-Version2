@@ -1121,3 +1121,18 @@ html[data-vlite] .lx-reveal { opacity: 1; transform: none; filter: none; transit
 .v-impact { margin-top: 18px; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(var(--v-c1-rgb),0.3); border-left: 4px solid var(--v-c1); background: rgba(var(--v-c1-rgb),0.06); }
 .v-impact-text { margin: 6px 0 0; font-size: 16px; font-weight: 500; line-height: 1.5; color: var(--v-text); }
 .v-impact-who { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+/* ── Health breakdown ── */
+.v-health-btn { background: none; border: 0; padding: 0; cursor: pointer; color: inherit; font: inherit; display: inline-flex; align-items: center; gap: 8px; }
+.v-health-btn:hover .v-health-bar { outline: 2px solid rgba(var(--v-c1-rgb),0.25); outline-offset: 2px; }
+.v-health-panel { margin-top: 12px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--v-line-2); background: var(--v-panel); }
+.v-health-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.v-health-sum > div { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 12px; border-radius: 10px; background: rgba(var(--v-ink-rgb),0.03); font-size: 13px; color: var(--v-muted); }
+.v-health-sum b { font: 600 18px var(--v-mono); color: var(--v-text); }
+.v-health-sum small { font-size: 11px; color: var(--v-faint); font-weight: 400; }
+.v-health-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.v-health-list li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--v-muted); }
+.v-health-list li.is-done { color: var(--v-text); }
+.v-health-list li.is-done .v-sec-box { border-color: transparent; background: linear-gradient(135deg, var(--v-c1), var(--v-c2)); color: #fff; }
+.v-health-list li .v-mono { font-size: 12px; color: var(--v-faint); }
+.v-health-list li.is-done .v-mono { color: var(--v-live); }

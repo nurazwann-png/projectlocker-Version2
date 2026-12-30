@@ -5,7 +5,7 @@ import type { Project } from "@/types/project";
 import StatusBadge from "./StatusBadge";
 import CommentSection from "./CommentSection";
 import Cover from "./Cover";
-import { formatDate, healthColor, healthScore, pad } from "@/lib/projectMeta";
+import { formatDate, healthBreakdown, healthColor, pad } from "@/lib/projectMeta";
 import { IActivity, IArrowUpRight, ICheck, IEdit, IEye, IGithub, ILock, IPlus, IServer, IShield, ITrophy, IUnlock, IX } from "./icons";
 import type { TKey } from "@/lib/i18n";
 import { hasCare, hasHosting, type TechDetails } from "@/lib/techDetails";
@@ -123,6 +123,7 @@ export default function ProjectDetailModal({
   const [achievements, setAchievements] = useState<AchievementData[]>([]);
   const [achForm, setAchForm] = useState<{ editing: AchievementData | null } | null>(null);
   const [achListOpen, setAchListOpen] = useState(false);
+  const [healthOpen, setHealthOpen] = useState(false);
 
   useEffect(() => {
     if (!project) return;
@@ -132,7 +133,7 @@ export default function ProjectDetailModal({
     setSettingPin(false); setLockAfterPin(false);
     setPinDraft(""); setPinConfirm(""); setPinConfirmError(false);
     setViewers([]); setTotalViews(0); setViewersExpanded(false);
-    setAchievements([]); setAchForm(null); setAchListOpen(false);
+    setAchievements([]); setAchForm(null); setAchListOpen(false); setHealthOpen(false);
     onOpen?.(project.id);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project?.id]);
@@ -198,7 +199,8 @@ export default function ProjectDetailModal({
   const liveUrl = project.liveUrl?.startsWith("http") ? project.liveUrl : project.liveUrl ? `https://${project.liveUrl}` : null;
   const repoUrl = project.repoUrl?.startsWith("http") ? project.repoUrl : project.repoUrl ? `https://${project.repoUrl}` : null;
   const isLocked = project.notesLocked ?? false;
-  const score = healthScore(project);
+  const health = healthBreakdown(project);
+  const score = health.total;
   const features = (project.features ?? []).filter(Boolean);
 
   function tryUnlock() {
@@ -301,13 +303,38 @@ export default function ProjectDetailModal({
             <div><div className="v-mono" style={{ fontSize: 10, color: "var(--v-faint)" }}>{t("detail.shipped")}</div><div className="v-meta-val">{formatDate(project.deploymentDate)}</div></div>
             <div>
               <div className="v-mono" style={{ fontSize: 10, color: "var(--v-faint)" }}>{t("detail.health")}</div>
-              <div className="v-meta-val">
+              <button type="button" className="v-meta-val v-health-btn" aria-expanded={healthOpen} onClick={() => setHealthOpen((v) => !v)} title={t("health.explain")}>
                 <span className="v-health-bar" style={{ width: 56 }}><i style={{ width: `${score}%`, background: healthColor(score) }} /></span>
                 <span style={{ fontFamily: "var(--v-mono)", fontSize: 13 }}>{score}</span>
-              </div>
+                <span aria-hidden style={{ fontSize: 10, color: "var(--v-faint)" }}>{healthOpen ? "▴" : "▾"}</span>
+              </button>
             </div>
             <div><div className="v-mono" style={{ fontSize: 10, color: "var(--v-faint)" }}>{t("detail.added")}</div><div className="v-meta-val">{formatDate(project.createdAt)}</div></div>
           </div>
+
+          {healthOpen && (
+            <div className="v-health-panel">
+              <div className="v-health-sum">
+                <div><span>{t("health.condition")}</span><b>{health.condition}<small>/70</small></b></div>
+                <div><span>{t("health.bonus")}</span><b>{health.bonus}<small>/30</small></b></div>
+              </div>
+              <p className="v-hint" style={{ margin: "10px 0" }}>{t("health.conditionHint")}</p>
+              <ul className="v-health-list">
+                {health.checklist.map((c) => (
+                  <li key={c.key} className={c.done ? "is-done" : ""}>
+                    <span className="v-sec-box">{c.done && <ICheck />}</span>
+                    <span style={{ flex: 1 }}>{t(`health.item.${c.key}` as TKey)}</span>
+                    <span className="v-mono">+{c.points}</span>
+                  </li>
+                ))}
+              </ul>
+              {!readOnly && health.bonus < 30 && (
+                <button type="button" className="v-btn v-btn-sm" style={{ marginTop: 12 }} onClick={() => { onClose(); onEdit(project); }}>
+                  <IEdit /> {t("health.fill")}
+                </button>
+              )}
+            </div>
+          )}
 
           {project.techStack.length > 0 && (
             <div className="v-block">
