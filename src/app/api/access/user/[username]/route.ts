@@ -36,7 +36,7 @@ export async function POST(_req: Request, { params }: Params) {
   const { row, userId, ownerId } = r;
   if (row?.status === "pending" || row?.status === "accepted") return NextResponse.json(view(row));
   if (retryAt(row)) return NextResponse.json({ ...view(row), error: "wait" }, { status: 409 });
-  if (tooManyAttempts(`access:${userId}`, 20, 60 * 60_000)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+  if (await tooManyAttempts(`access:${userId}`, 20, 60 * 60_000)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
 
   const saved = await prisma.accessRequest.upsert({
     where: { requesterId_ownerId: { requesterId: userId, ownerId } },

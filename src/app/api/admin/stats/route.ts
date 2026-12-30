@@ -1,13 +1,9 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { adminActor } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(req: Request) {
-  const { isAdmin } = await auth();
-  const pinToken = req.headers.get("x-admin-pin");
-  const adminPin = process.env.ADMIN_PIN ?? "";
-  const pinOk = adminPin && pinToken === adminPin;
-  if (!isAdmin && !pinOk) {
+  if (!(await adminActor(req))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

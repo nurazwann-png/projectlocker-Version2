@@ -256,3 +256,12 @@ model Announcement {
 
   @@index([active, createdAt])
 }
+
+// Attempt counters shared by every server (login, PIN, comments...). The key is a hash, never an IP or id in plain text.
+model RateLimit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
+}

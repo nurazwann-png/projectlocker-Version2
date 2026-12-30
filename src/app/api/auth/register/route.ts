@@ -9,7 +9,7 @@ import { clientIp, tooManyAttempts } from "@/lib/rateLimit";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(req: Request) {
-  if (tooManyAttempts(`register:${clientIp(req)}`, 10, 60 * 60_000)) {
+  if (await tooManyAttempts(`register:${clientIp(req)}`, 10, 60 * 60_000)) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   }
   const body = await req.json().catch(() => ({}));

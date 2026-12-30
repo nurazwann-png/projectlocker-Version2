@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { alertAdmins, logError } from "@/lib/errorLog";
 import { appUrl } from "@/lib/mailer";
+import { clearExpiredLimits } from "@/lib/rateLimit";
 import { countDrops, findOrphans, type BlobInfo, type Counts } from "@/lib/maintenance";
 
 export const maxDuration = 60;
@@ -81,11 +82,12 @@ async function run(dry: boolean) {
   // 3. Trim old logs
   if (!dry) {
     try {
-      const [errors, visits] = await Promise.all([
+      const [errors, visits, limits] = await Promise.all([
         prisma.errorLog.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - KEEP_ERRORS_DAYS * day) } } }),
         prisma.shareView.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - KEEP_VISITS_DAYS * day) } } }),
+        clearExpiredLimits(),
       ]);
-      summary.trimmed = { errors: errors.count, visits: visits.count };
+      summary.trimmed = { errors: errors.count, visits: visits.count, limits };
     } catch (err) {
       problems.push(`Trimming logs failed: ${(err as Error).message}`);
     }

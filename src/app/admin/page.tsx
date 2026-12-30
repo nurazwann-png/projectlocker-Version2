@@ -107,7 +107,12 @@ function PinGate({ onVerified }: { onVerified: (pin: string) => void }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pin }),
       });
-      if (!res.ok) { setError("Incorrect PIN. Try again."); setDigits(["", "", "", ""]); refs[0].current?.focus(); return; }
+      if (!res.ok) {
+        setError(res.status === 429
+          ? "Too many wrong PINs. PIN sign-in is paused for now; try later, or sign in with the admin account."
+          : "Incorrect PIN. Try again.");
+        setDigits(["", "", "", ""]); refs[0].current?.focus(); return;
+      }
       const { token } = await res.json();
       onVerified(token);
     } catch {

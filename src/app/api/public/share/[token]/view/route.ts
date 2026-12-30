@@ -7,7 +7,7 @@ import { deviceOf } from "@/lib/shareStats";
 /** A visitor opened one project in a shared portfolio. Counted for the owner's analytics. */
 export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  if (tooManyAttempts(`share-view:${clientIp(req)}`, 120)) return new NextResponse(null, { status: 204 });
+  if (await tooManyAttempts(`share-view:${clientIp(req)}`, 120)) return new NextResponse(null, { status: 204 });
   const body = await req.json().catch(() => ({}));
   const projectId = typeof body.projectId === "string" ? body.projectId : "";
   const link = await prisma.shareLink.findUnique({ where: { token }, select: { id: true, userId: true, status: true } });

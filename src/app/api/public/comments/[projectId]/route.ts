@@ -92,7 +92,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ project
 export async function POST(req: Request, { params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
   const { userId } = await auth();
-  if (tooManyAttempts(`comment:${userId ?? clientIp(req)}`, 20)) {
+  if (await tooManyAttempts(`comment:${userId ?? clientIp(req)}`, 20)) {
     return NextResponse.json({ error: "Too many comments" }, { status: 429 });
   }
   const { authorName, body, parentId, token } = await req.json().catch(() => ({}));

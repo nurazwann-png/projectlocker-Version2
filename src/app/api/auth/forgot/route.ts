@@ -11,7 +11,7 @@ import { clientIp, tooManyAttempts } from "@/lib/rateLimit";
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const email = normalizeEmail(String(body.email ?? ""));
-  if (tooManyAttempts(`forgot:${clientIp(req)}`, 10, 60 * 60_000) || tooManyAttempts(`forgot:${email}`, 3, 60 * 60_000)) {
+  if (await tooManyAttempts(`forgot:${clientIp(req)}`, 10, 60 * 60_000) || await tooManyAttempts(`forgot:${email}`, 3, 60 * 60_000)) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   }
 

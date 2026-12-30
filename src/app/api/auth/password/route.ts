@@ -8,7 +8,7 @@ import { tooManyAttempts } from "@/lib/rateLimit";
 export async function POST(req: Request) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (tooManyAttempts(`password:${userId}`, 10)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  if (await tooManyAttempts(`password:${userId}`, 10)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
 
   const body = await req.json().catch(() => ({}));
   const current = String(body.current ?? "");

@@ -52,7 +52,7 @@ function asAdmin() {
 }
 
 describe("admin access", () => {
-  it("refuses everyone who isn't an admin, and accepts the right PIN only", async () => {
+  it("refuses everyone who isn't an admin, and accepts a PIN sign-in token only", async () => {
     const { GET } = await import("@/app/api/admin/members/route");
     expect((await GET(req())).status).toBe(403);
     session.userId = "someone";
@@ -60,7 +60,11 @@ describe("admin access", () => {
     expect((await GET(req("GET", undefined, { "x-admin-pin": "0000" }))).status).toBe(403);
     db.user.findMany.mockResolvedValue([]);
     db.$queryRaw.mockResolvedValue([]);
-    expect((await GET(req("GET", undefined, { "x-admin-pin": "4321" }))).status).toBe(200);
+    // the raw PIN is no longer accepted; only the expiring token from /api/admin/verify-pin
+    expect((await GET(req("GET", undefined, { "x-admin-pin": "4321" }))).status).toBe(403);
+    process.env.AUTH_SECRET ??= "t".repeat(40);
+    const { issueAdminToken } = await import("@/lib/adminPin");
+    expect((await GET(req("GET", undefined, { "x-admin-pin": issueAdminToken() }))).status).toBe(200);
   });
 });
 

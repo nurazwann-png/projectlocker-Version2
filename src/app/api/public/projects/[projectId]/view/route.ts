@@ -15,7 +15,7 @@ import { isGuestId, newGuestId, VISITOR_COOKIE, visitorCookieOptions } from "@/l
  */
 export async function POST(req: Request, { params }: { params: Promise<{ projectId: string }> }) {
   const done = () => new NextResponse(null, { status: 204 });
-  if (tooManyAttempts(`project-view:${clientIp(req)}`, 120)) return done();
+  if (await tooManyAttempts(`project-view:${clientIp(req)}`, 120)) return done();
   const { projectId } = await params;
   const body = await req.json().catch(() => ({}));
   const token = typeof body.token === "string" ? body.token : "";

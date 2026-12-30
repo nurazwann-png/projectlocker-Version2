@@ -18,7 +18,7 @@ export async function GET(req: Request) {
 
 /** Set a new password with a reset link. Signs out every device, then signs this one in. */
 export async function POST(req: Request) {
-  if (tooManyAttempts(`reset:${clientIp(req)}`, 20)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  if (await tooManyAttempts(`reset:${clientIp(req)}`, 20)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const body = await req.json().catch(() => ({}));
   const token = String(body.token ?? "");
   const password = String(body.password ?? "");

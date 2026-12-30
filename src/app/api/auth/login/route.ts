@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   const email = normalizeEmail(String(body.email ?? ""));
   const password = String(body.password ?? "");
 
-  if (tooManyAttempts(`login:${clientIp(req)}`, 30)) {
+  if (await tooManyAttempts(`login:${clientIp(req)}`, 30)) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   }
 
