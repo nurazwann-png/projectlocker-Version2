@@ -77,6 +77,13 @@ export async function GET(req: Request) {
   const t = totals[0];
   const guestsRow = await prisma.$queryRaw<{ guests: bigint }[]>`
     SELECT COUNT(DISTINCT ${KEY}) AS guests ${mine} AND v."createdAt" >= ${since} AND v."viewerId" IS NULL`;
+  // Guests who typed a name when they commented
+  const namedGuests = await prisma.$queryRaw<{ name: string; visits: bigint; projects: bigint; last: Date }[]>`
+    SELECT (ARRAY_AGG(v."viewerName" ORDER BY v."createdAt" DESC))[1] AS name, COUNT(*) AS visits,
+      COUNT(DISTINCT v."projectId") AS projects, MAX(v."createdAt") AS last
+    ${mine} AND v."createdAt" >= ${since} AND v."viewerId" IS NULL
+      AND v."visitorKey" LIKE 'g:%' AND v."viewerName" <> 'Guest'
+    GROUP BY v."visitorKey" ORDER BY visits DESC, last DESC LIMIT 20`;
 
   const byLast30 = [...rows].sort((a, b) => b.last30 - a.last30).map((r) => ({ ...r, visitors: r.last30 }));
   const weekdayCounts = Array.from({ length: 7 }, (_, d) => n(weekdays.find((w) => n(w.dow) === d)?.count));
@@ -97,7 +104,8 @@ export async function GET(req: Request) {
     devices: { mobile: n(devices.find((d) => d.key === "mobile")?.count), desktop: devices.filter((d) => d.key !== "mobile").reduce((sum, d) => sum + n(d.count), 0) },
     weekdays: weekdayCounts,
     members: members.map((m) => ({ name: m.name, visits: n(m.visits), projects: n(m.projects), last: m.last })),
-    guests: n(guestsRow[0]?.guests),
+    namedGuests: namedGuests.map((g) => ({ name: g.name, visits: n(g.visits), projects: n(g.projects), last: g.last })),
+    guests: Math.max(0, n(guestsRow[0]?.guests) - namedGuests.length),
     links: links.map((l) => ({ ...l })),
     projects: rows,
   });

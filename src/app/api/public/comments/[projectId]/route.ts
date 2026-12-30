@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canViewProfile } from "@/lib/access";
@@ -130,5 +131,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ project
     },
     select: { id: true, parentId: true, authorId: true, authorName: true, body: true, createdAt: true, acknowledged: true, acknowledgedAt: true },
   });
+  // A guest's typed name goes onto their visits to this owner's projects, so the
+  // owner's Analytics can show who they are (matched by the visitor cookie).
+  if (!userId) {
+    const guestId = (await cookies()).get("pl_vid")?.value ?? "";
+    if (/^[\w-]{16,64}$/.test(guestId)) {
+      await prisma.$executeRaw`
+        UPDATE "ProjectView" v SET "viewerName" = ${name.slice(0, 60)}
+        FROM "Project" p
+        WHERE p.id = v."projectId" AND p."userId" = ${project.userId}
+          AND v."viewerId" IS NULL AND v."visitorKey" = ${"g:" + guestId}`.catch(() => 0);
+    }
+  }
   return NextResponse.json(comment, { status: 201 });
 }

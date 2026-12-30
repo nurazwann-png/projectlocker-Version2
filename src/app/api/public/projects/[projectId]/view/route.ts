@@ -49,6 +49,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ project
   const seen = await prisma.projectView.findFirst({ where: { projectId, visitorKey, createdAt: { gte: since } }, select: { id: true } });
   if (!seen) {
     let viewerName = "Guest";
+    if (!userId && !newGuest) {
+      // A guest who commented before on this owner's projects keeps the name they typed
+      const named = await prisma.$queryRaw<{ name: string }[]>`
+        SELECT v."viewerName" AS name FROM "ProjectView" v JOIN "Project" p ON p.id = v."projectId"
+        WHERE p."userId" = ${project.userId} AND v."visitorKey" = ${visitorKey} AND v."viewerName" <> 'Guest'
+        ORDER BY v."createdAt" DESC LIMIT 1`.catch(() => []);
+      if (named[0]) viewerName = named[0].name;
+    }
     if (userId) {
       const p = await prisma.profile.findUnique({ where: { userId }, select: { username: true } });
       viewerName = p?.username ?? "Member";

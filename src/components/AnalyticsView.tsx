@@ -16,6 +16,8 @@ type Data = {
   devices: { mobile: number; desktop: number };
   weekdays: number[];
   members: { name: string; visits: number; projects: number; last: string }[];
+  namedGuests: { name: string; visits: number; projects: number; last: string }[];
+  /** Guests who never typed a name */
   guests: number;
   links: { id: string; label: string | null; status: string; viewCount: number; lastViewedAt: string | null; createdAt: string }[];
   projects: Row[];
@@ -96,12 +98,18 @@ export default function AnalyticsView({ onOpenProject }: { onOpenProject: (id: s
           <div className="an-two">
             <section className="an-card">
               <Head title={t("an2.members")} right={periodLabel} />
-              {data.members.length === 0 && data.guests === 0 ? <p className="v-hint">{t("an2.noVisitors")}</p> : (
+              {data.members.length === 0 && data.namedGuests.length === 0 && data.guests === 0 ? <p className="v-hint">{t("an2.noVisitors")}</p> : (
                 <ul className="an-list">
                   {data.members.map((m) => (
                     <li key={m.name}>
                       <span className="an-list-name">@{m.name}</span>
                       <span className="an-list-sub">{t("an2.memberLine", { v: m.visits, p: m.projects })}</span>
+                    </li>
+                  ))}
+                  {data.namedGuests.map((g, i) => (
+                    <li key={`g${i}`}>
+                      <span className="an-list-name">{g.name} <span className="an-guest-tag">{t("an2.guestTag")}</span></span>
+                      <span className="an-list-sub">{t("an2.memberLine", { v: g.visits, p: g.projects })}</span>
                     </li>
                   ))}
                   {data.guests > 0 && <li><span className="an-list-name is-dim">{t("pp.guests", { n: data.guests })}</span><span className="an-list-sub">{t("an2.guestsNote")}</span></li>}

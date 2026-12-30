@@ -1739,3 +1739,6 @@ a.ax-tag { color: var(--v-signal); }
 @media (max-width: 860px) { .an-three { grid-template-columns: 1fr 1fr; } .an-kpis { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 600px) { .an-three, .an-two { grid-template-columns: 1fr; } .an-kpi b { font-size: 28px; } .an-card { padding: 16px; } }
 @media (max-width: 480px) { .v-index-tabs sup { display: none; } }
+
+/* Analytics: guest who typed a name when commenting */
+.an-guest-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--v-muted); border: 1px solid var(--v-line, rgba(127,127,127,.3)); vertical-align: middle; }

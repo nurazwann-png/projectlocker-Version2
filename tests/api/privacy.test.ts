@@ -13,7 +13,14 @@ const db = vi.hoisted(() => {
     get: (_t, k: string) => (k === "__reset" ? () => models.clear() : model(k)),
   }) as Record<string, Record<string, Mock>> & { __reset: () => void };
 });
-vi.mock("@/lib/prisma", () => ({ prisma: db }));
+const raw = vi.hoisted(() => ({ exec: [] as unknown[][] }));
+vi.mock("@/lib/prisma", () => ({
+  prisma: new Proxy(db, {
+    get: (t, k: string) => (k === "$executeRaw" ? (...args: unknown[]) => { raw.exec.push(args); return Promise.resolve(1); } : t[k]),
+  }),
+}));
+const jar = vi.hoisted(() => ({ vid: "" }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: (n: string) => (n === "pl_vid" && jar.vid ? { value: jar.vid } : undefined) }) }));
 const session = vi.hoisted(() => ({ userId: null as string | null, isAdmin: false }));
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), auth: async () => ({ ...session }) }));
 
@@ -28,6 +35,7 @@ const ctx = { params: Promise.resolve({ projectId: "p1" }) };
 
 beforeEach(() => {
   db.__reset();
+  raw.exec = []; jar.vid = "";
   session.userId = null; session.isAdmin = false;
   db.project.findUnique.mockResolvedValue({ id: "p1", userId: "owner" });
   db.comment.create.mockImplementation(async ({ data }: { data: unknown }) => data);
@@ -64,6 +72,15 @@ describe("comments", () => {
     db.shareLink.findUnique.mockResolvedValue({ userId: "owner", status: "active" });
     expect((await POST(post({ authorName: "Cikgu Aina", body: "Bagus!", token: "t" }), ctx)).status).toBe(201);
     expect(db.comment.create.mock.calls[0][0].data).toMatchObject({ authorId: null, authorName: "Cikgu Aina" });
+    expect(raw.exec).toHaveLength(0); // no visitor cookie: nothing to name
+
+    // with the visitor cookie, the typed name goes onto that guest's visits to this owner
+    jar.vid = "abcdefghijklmnopqrstuv";
+    await POST(post({ authorName: "Cikgu Aina", body: "Lagi!", token: "t" }), ctx);
+    expect(raw.exec).toHaveLength(1);
+    expect(raw.exec[0].slice(1)).toEqual(["Cikgu Aina", "owner", "g:abcdefghijklmnopqrstuv"]);
+    jar.vid = "";
+    db.comment.create.mockClear();
 
     session.userId = "friend";
     db.accessRequest.findUnique.mockResolvedValue({ status: "accepted" });
@@ -72,18 +89,18 @@ describe("comments", () => {
       where.userId === "friend" ? { username: "cikgu_aina" } : { isPublic: false });
     expect((await POST(post({ authorName: "Pretend Boss", body: "hello" }), ctx)).status).toBe(201);
     // members always post under their own @username, whatever the browser sends
-    expect(db.comment.create.mock.calls[1][0].data).toMatchObject({ authorId: "friend", authorName: "@cikgu_aina" });
+    expect(db.comment.create.mock.calls[0][0].data).toMatchObject({ authorId: "friend", authorName: "@cikgu_aina" });
 
     // without a profile yet: their account name
     db.profile.findUnique.mockImplementation(async ({ where }: { where: { userId: string } }) =>
       where.userId === "friend" ? null : { isPublic: false });
     await POST(post({ body: "again" }), ctx);
-    expect(db.comment.create.mock.calls[2][0].data.authorName).toBe("Real Name");
+    expect(db.comment.create.mock.calls[1][0].data.authorName).toBe("Real Name");
 
     // a guest can't dress up as a member
     session.userId = null;
     await POST(post({ authorName: "@azwannismail", body: "hi", token: "t" }), ctx);
-    expect(db.comment.create.mock.calls[3][0].data.authorName).toBe("azwannismail");
+    expect(db.comment.create.mock.calls[2][0].data.authorName).toBe("azwannismail");
   });
 
   it("keep replies inside the thread they belong to", async () => {
