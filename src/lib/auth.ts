@@ -43,7 +43,8 @@ export async function auth(): Promise<{ userId: string | null; isAdmin: boolean 
   const devEmail = devAuthEmail();
   if (devEmail) {
     const user = await prisma.user.findUnique({ where: { email: devEmail }, select: { id: true, email: true } });
-    if (user) return { userId: user.id, isAdmin: isAdminEmail(user.email) };
+    // Local development only (devAuthEmail is always null on the live site): the bypass account is also admin
+    if (user) return { userId: user.id, isAdmin: true };
   }
   const claims = verifySessionToken((await cookies()).get(SESSION_COOKIE)?.value);
   if (!claims) return { userId: null, isAdmin: false };
