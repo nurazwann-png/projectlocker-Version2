@@ -24,7 +24,7 @@ export async function POST(req: Request) {
 
   try {
     const user = await prisma.user.create({
-      data: { name, email, passwordHash: await hashPassword(password) },
+      data: { name, email, passwordHash: await hashPassword(password), lastLoginAt: new Date() },
       select: { ...PUBLIC_USER_FIELDS, sessionVersion: true },
     });
     await adoptLegacyData(email, user.id).catch(() => {});

@@ -19,6 +19,7 @@ model User {
   sessionVersion Int    @default(0)
   failedLogins Int      @default(0)
   lockedUntil  DateTime?
+  lastLoginAt  DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
@@ -218,4 +219,29 @@ model AccessRequest {
 
   @@unique([requesterId, ownerId])
   @@index([ownerId, status])
+}
+
+// What admins did (delete member, unlock, sign out devices, announcements...), for an audit trail.
+model AdminAction {
+  id        String   @id @default(cuid())
+  actor     String   // admin email, or "PIN" when signed in with the admin PIN
+  action    String
+  target    String?
+  detail    Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// A message from the admins shown at the top of every member's locker.
+model Announcement {
+  id        String    @id @default(cuid())
+  message   String
+  tone      String    @default("info") // info | warning
+  active    Boolean   @default(true)
+  endsAt    DateTime?
+  createdBy String
+  createdAt DateTime  @default(now())
+
+  @@index([active, createdAt])
 }

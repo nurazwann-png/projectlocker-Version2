@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AccountMenu from "@/components/AccountMenu";
 import AccessInbox from "@/components/AccessInbox";
+import AnnouncementBar from "@/components/AnnouncementBar";
 import type { Project, ProjectFormData, ProjectStatus } from "@/types/project";
 import { useProjects } from "@/hooks/useProjects";
 import { useProfile } from "@/hooks/useProfile";
@@ -270,6 +271,8 @@ export default function DashboardPage() {
           </div>
         </div>
       </nav>
+
+      {mode === "cloud" && <AnnouncementBar />}
 
       <main className="v-main v-wrap">
         {/* ── Storage notices ── */}

@@ -40,9 +40,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "invalid" }, { status: 401 });
   }
 
-  if (user.failedLogins || user.lockedUntil) {
-    await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
-  }
+  await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() } });
   const res = NextResponse.json({ user: { id: user.id, email: user.email, name: user.name, appearance: user.appearance } });
   setSessionCookie(res, user);
   return res;

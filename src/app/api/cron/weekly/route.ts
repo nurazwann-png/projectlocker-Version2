@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { del, list } from "@vercel/blob";
+import { adminActor, logAdminAction } from "@/lib/adminAuth";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { alertAdmins, logError } from "@/lib/errorLog";
@@ -29,7 +30,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const { isAdmin } = await auth();
   if (!isAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  return run(new URL(req.url).searchParams.get("dry") === "1");
+  const dry = new URL(req.url).searchParams.get("dry") === "1";
+  if (!dry) await logAdminAction((await adminActor(req)) ?? "admin", "maintenance.run");
+  return run(dry);
 }
 
 async function run(dry: boolean) {

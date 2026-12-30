@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useSession } from "@/lib/session";
 import ThemePicker from "@/components/ThemePicker";
-import { IArrowLeft, ILock, ITrash, LockerMark } from "@/components/icons";
-import { monogram, pad } from "@/lib/projectMeta";
+import { IArrowLeft, ILock, LockerMark } from "@/components/icons";
+import { AdminLogPanel, AnnouncementsPanel, MembersPanel, OverviewPanels } from "./AdminPanels";
+import { pad } from "@/lib/projectMeta";
 
 interface RecentComment {
   id: string;
@@ -170,83 +171,6 @@ function PinGate({ onVerified }: { onVerified: (pin: string) => void }) {
   );
 }
 
-interface MemberProfile {
-  userId: string;
-  username: string | null;
-  bio: string | null;
-  avatarUrl: string | null;
-  createdAt: string;
-  projectCount: number;
-}
-
-/* ── Members section ── */
-function MembersSection({ pinToken }: { pinToken?: string }) {
-  const [members, setMembers] = useState<MemberProfile[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [deleting, setDeleting] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<string | null>(null);
-
-  useEffect(() => {
-    const headers: Record<string, string> = {};
-    if (pinToken) headers["x-admin-pin"] = pinToken;
-    fetch("/api/admin/profiles", { headers, credentials: "include" })
-      .then((r) => r.ok ? r.json() : [])
-      .then(setMembers)
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [pinToken]);
-
-  async function handleDelete(userId: string) {
-    setDeleting(userId);
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (pinToken) headers["x-admin-pin"] = pinToken;
-    try {
-      const res = await fetch(`/api/admin/profiles/${userId}`, { method: "DELETE", headers, credentials: "include" });
-      if (res.ok) setMembers((prev) => prev.filter((m) => m.userId !== userId));
-    } finally {
-      setDeleting(null);
-      setConfirm(null);
-    }
-  }
-
-  return (
-    <section className="ax-panel">
-      <SectionHead right={!loading && <span className="v-mono" style={{ color: "var(--v-faint)" }}>{pad(members.length)} total</span>}>Members</SectionHead>
-      {loading ? (
-        <p className="v-hint">Loading…</p>
-      ) : members.length === 0 ? (
-        <p className="v-hint">No members yet.</p>
-      ) : (
-        <div>
-          {members.map((m) => (
-            <div key={m.userId} className="ax-row">
-              <div className="ax-av">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {m.avatarUrl ? <img src={m.avatarUrl} alt="" /> : monogram(m.username ?? "?")}
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="ax-name">@{m.username ?? "—"}</div>
-                <div className="ax-sub">{m.projectCount} project{m.projectCount !== 1 ? "s" : ""} · joined {relativeTime(m.createdAt)}</div>
-              </div>
-              {confirm === m.userId ? (
-                <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                  <span className="v-error" style={{ fontSize: 12 }}>Delete all data?</span>
-                  <button onClick={() => handleDelete(m.userId)} disabled={!!deleting} className="v-btn v-btn-sm v-btn-danger">
-                    {deleting === m.userId ? "Deleting…" : "Yes, delete"}
-                  </button>
-                  <button onClick={() => setConfirm(null)} className="v-btn v-btn-sm v-btn-quiet">Cancel</button>
-                </div>
-              ) : (
-                <button onClick={() => setConfirm(m.userId)} className="v-icon-btn is-danger" aria-label={`Delete @${m.username ?? "member"}`} title="Delete member"><ITrash /></button>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
 /* ── System health: errors, weekly job, database ── */
 type Run = { id: string; createdAt: string; summary: { problems?: string[]; orphans?: { removed: number; found: number; bytes: number }; counts?: Record<string, number>; trimmed?: { errors: number; visits: number }; dry?: boolean } };
 type Health = {
@@ -332,6 +256,8 @@ function HealthSection() {
 /* ── Dashboard ── */
 function Dashboard({ pinToken, onForbidden }: { pinToken?: string; onForbidden: () => void }) {
   const [stats, setStats] = useState<Stats | null>(null);
+  const [logVersion, setLogVersion] = useState(0);
+  const bumpLog = useCallback(() => setLogVersion((v) => v + 1), []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -377,6 +303,12 @@ function Dashboard({ pinToken, onForbidden }: { pinToken?: string; onForbidden: 
           </div>
         ))}
       </div>
+
+      <OverviewPanels pin={pinToken} />
+
+      <AnnouncementsPanel pin={pinToken} onChange={bumpLog} />
+
+      <MembersPanel pin={pinToken} onChange={bumpLog} />
 
       <section className="ax-panel">
         <SectionHead>Projects by status</SectionHead>
@@ -463,8 +395,6 @@ function Dashboard({ pinToken, onForbidden }: { pinToken?: string; onForbidden: 
 
       <HealthSection />
 
-      <MembersSection pinToken={pinToken} />
-
       <section className="ax-panel">
         <SectionHead>Recent comments</SectionHead>
         {stats.recentComments.length === 0 ? (
@@ -487,6 +417,8 @@ function Dashboard({ pinToken, onForbidden }: { pinToken?: string; onForbidden: 
           </div>
         ))}
       </section>
+
+      <AdminLogPanel pin={pinToken} version={logVersion} />
     </div>
   );
 }
