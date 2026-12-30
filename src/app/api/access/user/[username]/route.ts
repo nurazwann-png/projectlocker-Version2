@@ -25,14 +25,14 @@ function view(row: { status: string; decidedAt: Date | null } | null) {
 /** The signed-in visitor's request to see this member's portfolio. */
 export async function GET(_req: Request, { params }: Params) {
   const r = await lookup((await params).username);
-  if ("error" in r) return r.error;
+  if (r.error) return r.error;
   return NextResponse.json(view(r.row), { headers: { "Cache-Control": "no-store" } });
 }
 
 /** Ask the owner for access. The owner is notified by email. */
 export async function POST(_req: Request, { params }: Params) {
   const r = await lookup((await params).username);
-  if ("error" in r) return r.error;
+  if (r.error) return r.error;
   const { row, userId, ownerId } = r;
   if (row?.status === "pending" || row?.status === "accepted") return NextResponse.json(view(row));
   if (retryAt(row)) return NextResponse.json({ ...view(row), error: "wait" }, { status: 409 });
@@ -68,7 +68,7 @@ export async function POST(_req: Request, { params }: Params) {
 /** Cancel a pending request, or give up access you were given. */
 export async function DELETE(_req: Request, { params }: Params) {
   const r = await lookup((await params).username);
-  if ("error" in r) return r.error;
+  if (r.error) return r.error;
   if (r.row && r.row.status !== "rejected") await prisma.accessRequest.delete({ where: { id: r.row.id } });
   return NextResponse.json({ status: r.row?.status === "rejected" ? "rejected" : "none" });
 }
