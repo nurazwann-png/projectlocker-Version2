@@ -377,7 +377,8 @@ export default function DashboardPage() {
           </div>}
         </div>
 
-        {hasProjects && (
+        {/* The Evidence tab has its own filters; these only apply to the project list */}
+        {hasProjects && section === "projects" && (
           <SearchBar
             query={query} onQueryChange={setQuery}
             statusFilter={statusFilter} onStatusChange={setStatusFilter}
@@ -386,9 +387,9 @@ export default function DashboardPage() {
           />
         )}
 
-        {hasProjects && <TagCloud projects={projects} activeTag={tagFilter} onTagClick={setTagFilter} />}
+        {hasProjects && section === "projects" && <TagCloud projects={projects} activeTag={tagFilter} onTagClick={setTagFilter} />}
 
-        {(tagFilter || statusFilter || query) && (
+        {section === "projects" && (tagFilter || statusFilter || query) && (
           <div className="v-filters">
             <span className="v-mono" style={{ color: "var(--v-faint)" }}>{t("filters.by")}</span>
             {tagFilter && <span className="v-chip">#{tagFilter}<button onClick={() => setTagFilter("")} aria-label={t("common.remove")}><IX /></button></span>}
@@ -423,8 +424,7 @@ export default function DashboardPage() {
           </div>
         ) : section === "evidence" ? (
           <EvidenceView
-            key={displayKey}
-            projectIds={new Set(displayed.map((p) => p.id))}
+            projectIds={new Set(projects.map((p) => p.id))}
             onOpenProject={(id) => { const p = projects.find((x) => x.id === id); if (p) setDetailProject(p); }}
           />
         ) : viewMode === "timeline" ? (

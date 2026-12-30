@@ -1364,3 +1364,28 @@ div.ev-media { background: #000; cursor: default; }
 .cc-card img.cc-photo { position: relative; object-fit: contain; filter: drop-shadow(0 6px 16px rgba(0,0,0,0.25)); }
 .cc-card video { object-fit: contain; background: #000; }
 .ev-show .cc-card img.cc-photo { object-fit: contain; }
+
+/* ── Phones ── */
+@media (max-width: 560px) {
+  /* top bar: slimmer buttons so "+ New project" fits */
+  .v-nav-inner { gap: 8px; }
+  .v-nav-inner > div { gap: 2px !important; }
+  .v-nav-inner .v-btn-sm { padding-left: 9px; padding-right: 9px; }
+  /* "All projects  Evidence" side by side */
+  .v-index-tabs { flex-wrap: nowrap; gap: 14px; }
+  .v-index-tabs .v-section-title { font-size: clamp(20px, 6.4vw, 27px); white-space: nowrap; }
+  .v-index-tabs sup { font-size: 10px; }
+  /* evidence filters: dropdowns share one row, type filter swipes sideways */
+  .ev-toolbar { flex-direction: column; align-items: stretch; gap: 10px; }
+  .ev-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ev-filters .fs { min-width: 0; }
+  .ev-filters .fs-btn { width: 100%; max-width: none; padding: 0 10px; font-size: 13px; }
+  .ev-filters .ev-kinds { grid-column: 1 / -1; margin-left: 0; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+  .ev-filters .ev-kinds::-webkit-scrollbar { display: none; }
+  .ev-filters .ev-kinds button { flex: none; }
+  /* thumbnails: one swipeable row */
+  .cc-thumbs { flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; padding: 4px 6px 6px; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .cc-thumbs::-webkit-scrollbar { display: none; }
+  .cc-thumbs button { flex: none; scroll-snap-align: center; }
+  .ev-carousel .ev-focus .v-hint { display: none; }
+}

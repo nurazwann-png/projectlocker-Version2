@@ -42,6 +42,7 @@ export default function CurvedCarousel({ items, focus, onFocus, onOpen, labels, 
 }) {
   const n = items.length;
   const boxRef = useRef<HTMLDivElement>(null);
+  const thumbsRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(900);
   const [playing, setPlaying] = useState(autoPlay ?? !playFocused);
   const [hoverRaw, setHover] = useState(false);
@@ -73,6 +74,14 @@ export default function CurvedCarousel({ items, focus, onFocus, onOpen, labels, 
   }, [playing, hover, focus, n, onFocus, ms]);
 
   useEffect(() => { setTilt(null); }, [focus]);
+
+  // On phones the thumbnail strip scrolls sideways: keep the current one in view (without moving the page)
+  useEffect(() => {
+    const strip = thumbsRef.current;
+    const btn = strip?.children[focus] as HTMLElement | undefined;
+    if (!strip || !btn || strip.scrollWidth <= strip.clientWidth) return;
+    strip.scrollTo({ left: btn.offsetLeft - strip.clientWidth / 2 + btn.clientWidth / 2, behavior: "smooth" });
+  }, [focus]);
 
   const go = (d: number) => { setPlaying(false); onFocus((focus + d + n) % n); };
   const pick = (i: number) => { setPlaying(false); onFocus(i); };
@@ -227,7 +236,7 @@ export default function CurvedCarousel({ items, focus, onFocus, onOpen, labels, 
       )}
 
       {n > 1 && (
-        <div className={`cc-thumbs${useDots ? " is-dots" : ""}`} role="group" aria-label={labels.goTo}>
+        <div ref={thumbsRef} className={`cc-thumbs${useDots ? " is-dots" : ""}`} role="group" aria-label={labels.goTo}>
           {items.map((it, i) => (
             <button key={it.key} type="button" aria-current={i === focus} aria-label={`${labels.goTo} ${i + 1}: ${it.label}`} title={it.label} onClick={() => pick(i)}>
               {!useDots && (it.video

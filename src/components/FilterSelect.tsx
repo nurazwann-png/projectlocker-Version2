@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { IX } from "./icons";
 
 export interface FilterOption {
@@ -34,6 +34,26 @@ export default function FilterSelect({ icon, allLabel, value, options, onChange,
   const [active, setActive] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const [place, setPlace] = useState<CSSProperties>({});
+
+  // Keep the panel inside the screen: it opens under the button but slides left if it would
+  // run off the right edge (narrow phones), and follows the button on scroll or resize.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const update = () => {
+      const b = btnRef.current?.getBoundingClientRect();
+      if (!b) return;
+      const vw = document.documentElement.clientWidth;
+      const width = Math.min(360, vw - 24);
+      const left = Math.max(12, Math.min(b.left, vw - width - 12));
+      setPlace({ position: "fixed", top: b.bottom + 8, left, width });
+    };
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => { window.removeEventListener("resize", update); window.removeEventListener("scroll", update, true); };
+  }, [open]);
   const id = useId();
 
   const chosen = options.find((o) => o.value === value);
@@ -86,6 +106,7 @@ export default function FilterSelect({ icon, allLabel, value, options, onChange,
     <div className={`fs${open ? " is-open" : ""}${chosen ? " is-set" : ""}`} ref={rootRef}>
       <button
         type="button"
+        ref={btnRef}
         className="fs-btn"
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -102,7 +123,7 @@ export default function FilterSelect({ icon, allLabel, value, options, onChange,
       )}
 
       {open && (
-        <div className="fs-pop" onKeyDown={onKey}>
+        <div className="fs-pop" style={place} onKeyDown={onKey}>
           <div className="fs-search">
             <svg viewBox="0 0 16 16" aria-hidden><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg>
             <input
