@@ -155,3 +155,20 @@ describe("weekly check", () => {
     expect(db.errorLog.deleteMany).not.toHaveBeenCalled();
   });
 });
+
+describe("ended sessions", () => {
+  it("drops the old cookie when the session is no longer valid", async () => {
+    const { GET } = await import("@/app/api/auth/me/route");
+    const res = await GET();
+    expect((await res.json()).user).toBeNull();
+    expect(res.headers.get("set-cookie")).toMatch(/pl_session=;.*Max-Age=0/i);
+  });
+  it("keeps the cookie for a signed-in user", async () => {
+    session.userId = "u1";
+    db.user.findUnique.mockResolvedValue({ id: "u1", email: "a@b.my", name: "A", appearance: null });
+    const { GET } = await import("@/app/api/auth/me/route");
+    const res = await GET();
+    expect((await res.json()).user.id).toBe("u1");
+    expect(res.headers.get("set-cookie")).toBeNull();
+  });
+});

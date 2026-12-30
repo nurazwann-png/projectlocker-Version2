@@ -4,6 +4,7 @@ import HeroShowcase from "@/components/HeroShowcase";
 import StaleReminder from "@/components/StaleReminder";
 import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import AccountMenu from "@/components/AccountMenu";
 import type { Project, ProjectFormData, ProjectStatus } from "@/types/project";
 import { useProjects } from "@/hooks/useProjects";
@@ -39,6 +40,12 @@ export default function DashboardPage() {
     moveLocalToCloud, dismissLocal,
   } = useProjects();
   const profileApi = useProfile();
+  const router = useRouter();
+  // The locker needs an account. A session that ended elsewhere (signed out on another device,
+  // password changed) lands here signed out: send it to sign-in instead of showing an empty locker.
+  useEffect(() => {
+    if (mode === "local") router.replace("/sign-in?redirect_url=%2F");
+  }, [mode, router]);
   const { profile, hydrated: profileHydrated, displayName, setNotesPin, setPreferredView } = profileApi;
 
   const [modalOpen, setModalOpen] = useState(false);
