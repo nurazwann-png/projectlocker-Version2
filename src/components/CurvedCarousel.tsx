@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import VideoMedia from "./LinkedVideo";
 
 export interface CarouselItem {
   key: string;
   src: string;
   label: string;
   video?: boolean;
+  /** The file's type: tells stored videos from YouTube / Google Drive links. */
+  type?: string;
   /** Small copy for the thumbnail strip and the blurred fill. */
   thumb?: string;
 }
@@ -202,8 +205,8 @@ export default function CurvedCarousel({ items, focus, onFocus, onOpen, labels, 
               >
                 {it.video ? (
                   isFocus && playFocused
-                    ? <><video key="live" src={it.src} muted autoPlay loop playsInline preload="auto" /><span className="cc-play is-corner">▶</span></>
-                    : <><video key="still" src={`${it.src}#t=0.5`} muted preload="metadata" playsInline /><span className="cc-play">▶</span></>
+                    ? <><VideoMedia src={it.src} type={it.type ?? "video/mp4"} thumb={it.thumb} mode="preview" /><span className={`cc-play ${it.type === "video/x-gdrive" ? "" : "is-corner"}`}>▶</span></>
+                    : <><VideoMedia src={it.src} type={it.type ?? "video/mp4"} thumb={it.thumb} mode="still" /><span className="cc-play">▶</span></>
                 ) : (
                   // The whole photo, never cropped; a blurred copy fills the rest of the card
                   <>
@@ -240,7 +243,7 @@ export default function CurvedCarousel({ items, focus, onFocus, onOpen, labels, 
           {items.map((it, i) => (
             <button key={it.key} type="button" aria-current={i === focus} aria-label={`${labels.goTo} ${i + 1}: ${it.label}`} title={it.label} onClick={() => pick(i)}>
               {!useDots && (it.video
-                ? <><video src={`${it.src}#t=0.5`} muted preload="metadata" playsInline /><span className="cc-thumb-play">▶</span></>
+                ? <><VideoMedia src={it.src} type={it.type ?? "video/mp4"} thumb={it.thumb} mode="still" /><span className="cc-thumb-play">▶</span></>
                 : <img src={it.thumb || it.src} alt="" loading="lazy" draggable={false} />)}
             </button>
           ))}

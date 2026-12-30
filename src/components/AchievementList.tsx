@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { formatBytes, isImage, isVideo, type AchievementData } from "@/lib/achievements";
+import { isLinkVideo } from "@/lib/videoLinks";
+import VideoMedia from "./LinkedVideo";
 import { useT } from "@/lib/i18n";
 import { FileBadge } from "./AchievementForm";
 import { IArrowUpRight, IEdit, IFile, IPlus, ITrash, ITrophy, IX } from "./icons";
@@ -75,7 +77,9 @@ export default function AchievementList({ projectName, items, onClose, onAdd, on
                     {images.length > 0 && (
                       <div className="ach-gallery">
                         {images.map((f) => isVideo(f.contentType) ? (
-                          <div key={f.url} className="ach-gallery-video"><video src={f.url} controls preload="metadata" /></div>
+                          isLinkVideo(f.contentType)
+                            ? <a key={f.url} href={f.url} target="_blank" rel="noopener noreferrer" className="ach-gallery-video is-link" title={f.caption || f.name}><VideoMedia src={f.url} type={f.contentType} thumb={f.thumbUrl} mode="still" /><span className="cc-play">▶</span></a>
+                            : <div key={f.url} className="ach-gallery-video"><video src={f.url} controls preload="metadata" /></div>
                         ) : (
                           <a key={f.url} href={f.url} target="_blank" rel="noopener noreferrer" title={f.name}>
                             <img src={f.thumbUrl || f.url} alt={f.caption || f.name} loading="lazy" />

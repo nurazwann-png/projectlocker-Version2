@@ -1494,3 +1494,27 @@ div.ev-media { background: #000; cursor: default; }
 .ax-err-src.is-server { background: rgba(var(--v-coral-rgb),0.14); color: rgb(var(--v-coral-rgb)); }
 .ax-err-src.is-cron { background: rgba(245,158,11,0.15); color: #b45309; }
 @media (max-width: 560px) { .ax-health-kpis { grid-template-columns: 1fr 1fr; } }
+
+/* ── Achievement form: YouTube / Google Drive links ── */
+.ach-link { display: flex; gap: 8px; margin-top: 10px; }
+.ach-link .v-input { flex: 1; min-width: 0; }
+.ach-link-hint { margin: 6px 2px 0; font-size: 12.5px; line-height: 1.5; color: var(--v-faint); }
+.ach-link-hint.is-error { color: rgb(var(--v-coral-rgb)); }
+.ach-thumb-link { position: relative; overflow: hidden; background: #0b0f1a; display: grid; place-items: center; }
+.ach-thumb-link img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ach-thumb-link span { position: relative; color: #fff; font-size: 13px; text-shadow: 0 1px 4px rgba(0,0,0,0.6); }
+.ach-ftype.is-link { background: rgba(239,68,68,0.12); color: #dc2626; }
+.ach-link-open { display: inline-flex; align-items: center; gap: 3px; color: var(--v-signal); text-decoration: none; font-weight: 500; }
+.ach-link-open svg { width: 11px; height: 11px; }
+.ach-link-warn { display: block; width: 100%; color: #b45309; font-size: 12px; margin-top: 3px; }
+
+/* ── Linked videos (YouTube / Google Drive) ── */
+.vm-frame { width: 100%; height: 100%; border: 0; display: block; background: #000; }
+.vm-frame.is-preview { pointer-events: none; }
+.vm-still { width: 100%; height: 100%; object-fit: cover; display: block; background: #0b0f1a; }
+.ev-lightbox .vm-frame { width: min(1100px, 92vw); height: auto; aspect-ratio: 16 / 9; max-height: calc(100vh - 170px); border-radius: 10px; }
+.ev-media.is-link { position: relative; padding: 0; border: 0; cursor: pointer; background: #000; }
+.ev-media.is-link .cc-play { position: absolute; inset: 0; margin: auto; }
+.ach-gallery-video.is-link { position: relative; display: block; }
+.ach-gallery-video.is-link .cc-play { position: absolute; inset: 0; margin: auto; }
+.pr-videos a { color: #0369a1; text-decoration: none; }

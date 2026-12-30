@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatBytes, isImage, isVideo, type AchievementData, type AchievementFileData } from "@/lib/achievements";
+import { isLinkVideo } from "@/lib/videoLinks";
+import VideoMedia from "./LinkedVideo";
 import { useT, type TKey } from "@/lib/i18n";
 import { FileBadge } from "./AchievementForm";
 import CurvedCarousel from "./CurvedCarousel";
@@ -164,7 +166,7 @@ export default function EvidenceView({ projectIds, onOpenProject, initial, readO
         )}
         <CurvedCarousel
           key={`${which}|${project}|${kind}|${award}`}
-          items={list.map((i) => ({ key: i.file.id, src: i.file.url, thumb: i.file.thumbUrl ?? undefined, label: captionOf(i), video: which === "video" }))}
+          items={list.map((i) => ({ key: i.file.id, src: i.file.url, thumb: i.file.thumbUrl ?? undefined, label: captionOf(i), video: which === "video", type: i.file.contentType }))}
           focus={at}
           onFocus={setFocusAt}
           onOpen={(n) => setViewer({ list, start: n })}
@@ -253,7 +255,9 @@ export default function EvidenceView({ projectIds, onOpenProject, initial, readO
           {media.map((i, n) => (
             <figure key={i.file.id} className="ev-tile">
               {isVideo(i.file.contentType) ? (
-                <div className="ev-media"><video src={i.file.url} controls preload="metadata" /></div>
+                isLinkVideo(i.file.contentType)
+                  ? <button type="button" className="ev-media is-link" onClick={() => setViewer({ list: media, start: n })} aria-label={captionOf(i)}><VideoMedia src={i.file.url} type={i.file.contentType} thumb={i.file.thumbUrl} mode="still" /><span className="cc-play">▶</span></button>
+                  : <div className="ev-media"><video src={i.file.url} controls preload="metadata" /></div>
               ) : (
                 <button type="button" className="ev-media" onClick={() => setViewer({ list: media, start: n })} aria-label={captionOf(i)}>
                   <img src={i.file.thumbUrl || i.file.url} alt={captionOf(i)} loading="lazy" />
@@ -324,7 +328,7 @@ function Lightbox({ items, start, captionOf, meta, onClose }: {
       {items.length > 1 && <button type="button" className="ev-lb-nav is-prev" onClick={(e) => { e.stopPropagation(); go(-1); }} aria-label={t("ev.prev")}>‹</button>}
       <figure onClick={(e) => e.stopPropagation()}>
         {isVideo(cur.file.contentType)
-          ? <video key={cur.file.id} src={cur.file.url} controls autoPlay playsInline />
+          ? <VideoMedia key={cur.file.id} src={cur.file.url} type={cur.file.contentType} thumb={cur.file.thumbUrl} mode="full" />
           : <img src={cur.file.url} alt={captionOf(cur)} />}
         <figcaption>
           <b>{captionOf(cur)}</b>
@@ -343,7 +347,9 @@ function Ambient({ item }: { item: Item }) {
   return (
     <div className="ev-ambient" aria-hidden>
       {isVideo(item.file.contentType)
-        ? <video key={item.file.id} src={`${item.file.url}#t=0.5`} muted preload="metadata" playsInline />
+        ? (isLinkVideo(item.file.contentType)
+            ? <img key={item.file.id} src={item.file.thumbUrl ?? ""} alt="" referrerPolicy="no-referrer" />
+            : <video key={item.file.id} src={`${item.file.url}#t=0.5`} muted preload="metadata" playsInline />)
         : <img key={item.file.id} src={item.file.thumbUrl || item.file.url} alt="" />}
     </div>
   );
@@ -387,7 +393,7 @@ function ShowMode({ items, captionOf, meta, onClose }: {
       <button type="button" className="ev-show-close" onClick={onClose}>{t("ev.exitShow")} <IX /></button>
       <div className="ev-show-stage">
         <CurvedCarousel
-          items={items.map((i) => ({ key: i.file.id, src: i.file.url, thumb: i.file.thumbUrl ?? undefined, label: captionOf(i), video: isVideo(i.file.contentType) }))}
+          items={items.map((i) => ({ key: i.file.id, src: i.file.url, thumb: i.file.thumbUrl ?? undefined, label: captionOf(i), video: isVideo(i.file.contentType), type: i.file.contentType }))}
           focus={at}
           onFocus={setAt}
           onOpen={() => {}}

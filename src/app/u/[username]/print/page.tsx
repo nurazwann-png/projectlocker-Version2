@@ -9,6 +9,7 @@ import { useT, type TKey } from "@/lib/i18n";
 import { formatDate, monogram } from "@/lib/projectMeta";
 import { hasImpact } from "@/lib/impact";
 import { isImage } from "@/lib/achievements";
+import { isLinkVideo } from "@/lib/videoLinks";
 import { IArrowUpRight, IDownload, LockerMark } from "@/components/icons";
 
 type Status = "loading" | "denied" | "ready";
@@ -131,6 +132,14 @@ export default function PrintPortfolioPage({ params }: { params: Promise<{ usern
                 <ul className="pr-awards">
                   {awards.map((a) => <li key={a.id}>🏅 <b>{a.award}</b> · {a.title} · {a.level} {a.year}</li>)}
                 </ul>
+              )}
+              {awards.some((a) => a.files.some((f) => isLinkVideo(f.contentType))) && (
+                <p className="pr-line pr-videos">
+                  <b>{t("pdf.videos")}:</b>{" "}
+                  {awards.flatMap((a) => a.files.filter((f) => isLinkVideo(f.contentType))).map((f, k) => (
+                    <span key={f.url}>{k > 0 && " · "}▶ <a href={f.url}>{f.caption || f.name}</a></span>
+                  ))}
+                </p>
               )}
               {pics.length > 0 && (
                 <div className="pr-photos">

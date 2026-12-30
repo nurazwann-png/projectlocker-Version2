@@ -9,8 +9,9 @@ import {
 } from "@/lib/achievements";
 import { useSession } from "@/lib/session";
 import { shrinkImage } from "@/lib/shrinkImage";
+import { LINK_LABELS, isLinkVideo, parseVideoLink } from "@/lib/videoLinks";
 import { useT, type TKey } from "@/lib/i18n";
-import { IFile, IUpload, IX } from "./icons";
+import { IArrowUpRight, IFile, IUpload, IX } from "./icons";
 
 type Item =
   | { key: string; state: "done"; file: AchievementFileData }
@@ -20,7 +21,7 @@ type Item =
 const safeName = (name: string) => name.replace(/[^\w.\-]+/g, "_").slice(-80) || "fail";
 
 export function FileBadge({ type }: { type: string }) {
-  return <span className="ach-ftype">{ACHIEVEMENT_FILE_TYPES[type] ?? "FAIL"}</span>;
+  return <span className={`ach-ftype${isLinkVideo(type) ? " is-link" : ""}`}>{ACHIEVEMENT_FILE_TYPES[type] ?? LINK_LABELS[type] ?? "FAIL"}</span>;
 }
 
 /** Add or edit one achievement: title, achievement, year, level and any number of files. */
@@ -46,6 +47,10 @@ export default function AchievementForm({ projectId, initial, onClose, onSaved }
   const [saving, setSaving] = useState(false);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [link, setLink] = useState("");
+  const [linkError, setLinkError] = useState<TKey | null>(null);
+  // Drive links whose picture wouldn't load: usually the file isn't shared with "Anyone with the link"
+  const [notShared, setNotShared] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -66,6 +71,16 @@ export default function AchievementForm({ projectId, initial, onClose, onSaved }
   const usedNow = (usage?.used ?? 0) + listBytes;
 
   const patch = (key: string, next: Item) => setItems((list) => list.map((i) => (i.key === key ? next : i)));
+
+  function addLink() {
+    const v = parseVideoLink(link);
+    if (!v) return setLinkError("ach.linkBad");
+    if (items.some((i) => i.state === "done" && i.file.url === v.url)) return setLinkError("ach.linkDup");
+    if (items.filter((i) => i.state !== "error").length >= MAX_FILES) return setLinkError("ach.tooMany");
+    const file: AchievementFileData = { url: v.url, pathname: v.pathname, name: v.provider === "youtube" ? "YouTube video" : "Google Drive video", contentType: v.contentType, size: 0, thumbUrl: v.thumbUrl };
+    setItems((l) => [...l, { key: v.url, state: "done", file }]);
+    setLink(""); setLinkError(null);
+  }
 
   function addFiles(list: FileList | File[]) {
     const files = Array.from(list);
@@ -180,6 +195,20 @@ export default function AchievementForm({ projectId, initial, onClose, onSaved }
             >
               <IUpload /> {t("ach.drop")}
             </button>
+            <div className="ach-link">
+              <input
+                className={`v-input${linkError ? " is-error" : ""}`}
+                type="url"
+                inputMode="url"
+                value={link}
+                placeholder={t("ach.linkPh")}
+                aria-label={t("ach.linkLabel")}
+                onChange={(e) => { setLink(e.target.value); setLinkError(null); }}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addLink(); } }}
+              />
+              <button type="button" className="v-btn" onClick={addLink} disabled={!link.trim()}>{t("ach.linkAdd")}</button>
+            </div>
+            <p className={`ach-link-hint${linkError ? " is-error" : ""}`}>{linkError ? t(linkError) : t("ach.linkHint")}</p>
             {usage && (
               <div className={`ach-quota${usedNow > quota * 0.9 ? " is-high" : ""}`} aria-live="polite">
                 <span className="ach-quota-bar"><i style={{ width: `${Math.min(100, (usedNow / quota) * 100)}%` }} /></span>
@@ -195,13 +224,27 @@ export default function AchievementForm({ projectId, initial, onClose, onSaved }
                   const size = i.state === "done" ? i.file.size : i.size;
                   return (
                     <li key={i.key} className={`ach-file is-${i.state}`}>
-                      {i.state === "done" && isImage(i.file.contentType)
+                      {i.state === "done" && isLinkVideo(i.file.contentType)
+                        ? <span className="ach-thumb ach-thumb-link">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={i.file.thumbUrl ?? ""} alt="" referrerPolicy="no-referrer"
+                              onError={(e) => { (e.target as HTMLImageElement).style.visibility = "hidden"; if (i.file.contentType === "video/x-gdrive") setNotShared((s) => new Set(s).add(i.key)); }} />
+                            <span>▶</span>
+                          </span>
+                        : i.state === "done" && isImage(i.file.contentType)
                         ? <img src={i.file.thumbUrl || i.file.url} alt="" className="ach-thumb" />
                         : <span className="ach-thumb ach-thumb-icon"><IFile /></span>}
                       <span className="ach-file-main">
                         <span className="ach-file-name">{name}</span>
                         <span className="ach-file-sub">
-                          {i.state === "done" && <><FileBadge type={i.file.contentType} /> {formatBytes(size)}</>}
+                          {i.state === "done" && isLinkVideo(i.file.contentType) && (
+                            <>
+                              <FileBadge type={i.file.contentType} />
+                              <a href={i.file.url} target="_blank" rel="noopener noreferrer" className="ach-link-open">{t("ach.linkOpen")} <IArrowUpRight /></a>
+                              {notShared.has(i.key) && <span className="ach-link-warn">{t("ach.linkNotShared")}</span>}
+                            </>
+                          )}
+                          {i.state === "done" && !isLinkVideo(i.file.contentType) && <><FileBadge type={i.file.contentType} /> {formatBytes(size)}</>}
                           {i.state === "uploading" && <>{t("ach.uploading")} {Math.round(i.progress)}%</>}
                           {i.state === "error" && <span style={{ color: "rgb(var(--v-coral-rgb))" }}>{t(i.reason)}</span>}
                         </span>

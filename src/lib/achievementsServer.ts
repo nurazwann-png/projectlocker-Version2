@@ -1,4 +1,5 @@
 import "server-only";
+import { parseVideoLink, isLinkVideo } from "@/lib/videoLinks";
 import { ACHIEVEMENT_FILE_TYPES, ACHIEVEMENT_LEVELS, MAX_FILES, maxBytesFor, type AchievementFileData } from "@/lib/achievements";
 
 export type AchievementInput = { title: string; award: string; year: number; level: string; isPublic: boolean; files: AchievementFileData[] };
@@ -20,6 +21,15 @@ export function parseAchievement(body: Record<string, unknown>, userId: string):
   if (raw.length > MAX_FILES) return { error: "files" };
   const files: AchievementFileData[] = [];
   for (const f of raw as Record<string, unknown>[]) {
+    // A YouTube or Google Drive link: nothing is stored, so the link itself is all we keep (rebuilt from its id)
+    if (isLinkVideo(String(f?.contentType ?? ""))) {
+      const v = parseVideoLink(String(f?.url ?? ""));
+      if (!v || v.contentType !== f.contentType) return { error: "files" };
+      const caption = typeof f?.caption === "string" ? f.caption.trim().slice(0, 200) || null : null;
+      const name = String(f?.name ?? "").trim().slice(0, 200) || (v.provider === "youtube" ? "YouTube video" : "Google Drive video");
+      files.push({ url: v.url, pathname: v.pathname, contentType: v.contentType, size: 0, caption, thumbUrl: v.thumbUrl, name });
+      continue;
+    }
     const url = String(f?.url ?? "");
     const pathname = String(f?.pathname ?? "");
     const contentType = String(f?.contentType ?? "");

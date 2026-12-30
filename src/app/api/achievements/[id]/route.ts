@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { overQuota, storageUsed } from "@/lib/storage";
 import { del } from "@vercel/blob";
+import { isOwnBlob } from "@/lib/videoLinks";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { parseAchievement } from "@/lib/achievementsServer";
@@ -37,7 +38,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     },
     include: { files: { orderBy: { createdAt: "asc" } } },
   });
-  if (removed.length) await del(removed.flatMap((f) => [f.url, ...(f.thumbUrl ? [f.thumbUrl] : [])])).catch(() => {});
+  if (removed.length) await del(removed.flatMap((f) => [f.url, f.thumbUrl]).filter(isOwnBlob)).catch(() => {});
   return NextResponse.json(updated);
 }
 
@@ -49,6 +50,6 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   await prisma.achievement.delete({ where: { id } });
-  if (existing.files.length) await del(existing.files.flatMap((f) => [f.url, ...(f.thumbUrl ? [f.thumbUrl] : [])])).catch(() => {});
+  if (existing.files.length) await del(existing.files.flatMap((f) => [f.url, f.thumbUrl]).filter(isOwnBlob)).catch(() => {});
   return new NextResponse(null, { status: 204 });
 }

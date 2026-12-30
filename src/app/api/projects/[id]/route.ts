@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { del } from "@vercel/blob";
+import { isOwnBlob } from "@/lib/videoLinks";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { userId } = await auth();
@@ -34,6 +35,6 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     prisma.achievement.deleteMany({ where: { projectId: id } }),
     prisma.project.delete({ where: { id } }),
   ]);
-  if (files.length) await del(files.flatMap((f) => [f.url, ...(f.thumbUrl ? [f.thumbUrl] : [])])).catch(() => {});
+  if (files.length) await del(files.flatMap((f) => [f.url, f.thumbUrl]).filter(isOwnBlob)).catch(() => {});
   return new NextResponse(null, { status: 204 });
 }
