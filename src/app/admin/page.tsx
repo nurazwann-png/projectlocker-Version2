@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/lib/session";
 import ThemePicker from "@/components/ThemePicker";
@@ -75,43 +75,30 @@ function SectionHead({ children, right }: { children: React.ReactNode; right?: R
   return <div className="ax-head"><span className="v-eyebrow">{children}</span>{right}</div>;
 }
 
-/* ── PIN gate ── */
-function PinGate({ onVerified }: { onVerified: (pin: string) => void }) {
-  const [digits, setDigits] = useState(["", "", "", ""]);
+/* ── Admin password gate ── */
+function PinGate({ onVerified }: { onVerified: (token: string) => void }) {
+  const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const refs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)];
 
-  function handleDigit(i: number, val: string) {
-    if (!/^\d?$/.test(val)) return;
-    const next = [...digits];
-    next[i] = val;
-    setDigits(next);
-    setError("");
-    if (val && i < 3) refs[i + 1].current?.focus();
-    if (!val && i > 0) refs[i - 1].current?.focus();
-  }
-
-  function handleKeyDown(i: number, e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Backspace" && !digits[i] && i > 0) { refs[i - 1].current?.focus(); }
-    if (e.key === "Enter") handleSubmit();
-  }
-
-  async function handleSubmit() {
-    const pin = digits.join("");
-    if (pin.length !== 4) return;
+  async function handleSubmit(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (!password) return;
     setLoading(true);
     try {
       const res = await fetch("/api/admin/verify-pin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin }),
+        body: JSON.stringify({ pin: password }),
       });
       if (!res.ok) {
         setError(res.status === 429
-          ? "Too many wrong PINs. PIN sign-in is paused for now; try later, or sign in with the admin account."
-          : "Incorrect PIN. Try again.");
-        setDigits(["", "", "", ""]); refs[0].current?.focus(); return;
+          ? "Too many wrong passwords. Password sign-in is paused for now; try later, or sign in with the admin account."
+          : res.status === 503 ? "No admin password is set on the server."
+          : "Incorrect password. Try again.");
+        setPassword("");
+        return;
       }
       const { token } = await res.json();
       onVerified(token);
@@ -123,30 +110,30 @@ function PinGate({ onVerified }: { onVerified: (pin: string) => void }) {
   }
 
   return (
-    <div>
-      <p className="v-mono" style={{ color: "var(--v-faint)", marginBottom: 12 }}>Admin PIN</p>
-      <div style={{ display: "flex", justifyContent: "center", gap: 10 }}>
-        {digits.map((d, i) => (
-          <input
-            key={i}
-            ref={refs[i]}
-            type="password"
-            inputMode="numeric"
-            maxLength={1}
-            value={d}
-            onChange={(e) => handleDigit(i, e.target.value)}
-            onKeyDown={(e) => handleKeyDown(i, e)}
-            className={`v-input ax-pin${error ? " is-error" : ""}`}
-            aria-label={`PIN digit ${i + 1}`}
-            autoFocus={i === 0}
-          />
-        ))}
+    <form onSubmit={handleSubmit}>
+      <label htmlFor="admin-password" className="v-mono" style={{ display: "block", color: "var(--v-faint)", marginBottom: 10 }}>Admin password</label>
+      <div style={{ position: "relative" }}>
+        <input
+          id="admin-password"
+          type={show ? "text" : "password"}
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => { setPassword(e.target.value); setError(""); }}
+          className={`v-input${error ? " is-error" : ""}`}
+          style={{ width: "100%", paddingRight: 64 }}
+          autoFocus
+        />
+        <button type="button" onClick={() => setShow((v) => !v)} className="v-btn v-btn-sm v-btn-quiet"
+          style={{ position: "absolute", right: 6, top: "50%", transform: "translateY(-50%)" }}
+          aria-label={show ? "Hide password" : "Show password"}>
+          {show ? "Hide" : "Show"}
+        </button>
       </div>
       {error && <p className="v-error" style={{ marginTop: 10 }}>{error}</p>}
-      <button onClick={handleSubmit} disabled={digits.join("").length !== 4 || loading} className="v-btn v-btn-lg v-btn-primary" style={{ width: "100%", marginTop: 16 }}>
-        {loading ? "Verifying…" : "Enter"}
+      <button type="submit" disabled={!password || loading} className="v-btn v-btn-lg v-btn-primary" style={{ width: "100%", marginTop: 16 }}>
+        {loading ? "Checking…" : "Enter"}
       </button>
-    </div>
+    </form>
   );
 }
 
@@ -178,7 +165,7 @@ function HealthSection() {
     } finally { setRunning(false); }
   }
 
-  if (failed) return null; // PIN-only admins can't see this panel
+  if (failed) return null; // password-only admins can't see this panel
   const last = h?.runs[0];
   const mb = (b: number) => `${(b / 1048576).toFixed(1)} MB`;
 
@@ -426,11 +413,11 @@ export default function AdminPage() {
 
         {!isAuthenticated ? (
           <div style={{ maxWidth: 420, margin: "0 auto" }}>
-            {forbidden && <div className="ax-alert">Access denied. Sign in as the admin account or enter the admin PIN.</div>}
+            {forbidden && <div className="ax-alert">Access denied. Sign in as the admin account or enter the admin password.</div>}
             <div className="ax-gate v-hud" style={{ marginTop: forbidden ? 0 : 24 }}>
               <div className="ax-lock"><ILock /></div>
               <h2 className="v-dialog-title" style={{ fontSize: 24 }}>Admin access</h2>
-              <p style={{ color: "var(--v-muted)", marginTop: 8 }}>Sign in or enter your admin PIN</p>
+              <p style={{ color: "var(--v-muted)", marginTop: 8 }}>Sign in or enter the admin password</p>
 
               {isSignedIn ? (
                 <p className="v-mono" style={{ marginTop: 24, color: "var(--v-faint)" }}>{user?.email} is not an admin account</p>
@@ -445,7 +432,7 @@ export default function AdminPage() {
               </div>
 
               {!showPin ? (
-                <button onClick={() => setShowPin(true)} className="v-btn v-btn-lg" style={{ width: "100%" }}>Enter admin PIN</button>
+                <button onClick={() => setShowPin(true)} className="v-btn v-btn-lg" style={{ width: "100%" }}>Enter admin password</button>
               ) : (
                 <PinGate onVerified={handlePinVerified} />
               )}

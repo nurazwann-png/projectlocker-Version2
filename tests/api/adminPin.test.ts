@@ -13,11 +13,21 @@ const pinReq = (pin: string, ip = `10.9.0.${++n}`) =>
 
 beforeEach(() => {
   vi.resetModules();
+  vi.unstubAllEnvs();
+  vi.stubEnv("ADMIN_PASSWORD", "");
   vi.stubEnv("ADMIN_PIN", "4821");
   vi.stubEnv("AUTH_SECRET", "x".repeat(40));
 });
 
-describe("admin PIN", () => {
+describe("admin password", () => {
+  it("uses ADMIN_PASSWORD, and the old ADMIN_PIN when that isn't set", async () => {
+    const { pinIsRight } = await import("@/lib/adminPin");
+    expect(pinIsRight("4821")).toBe(true); // only ADMIN_PIN set
+    vi.stubEnv("ADMIN_PASSWORD", "long admin passphrase 2026");
+    expect(pinIsRight("4821")).toBe(false);
+    expect(pinIsRight("long admin passphrase 2026")).toBe(true);
+  });
+
   it("returns an expiring token, never the PIN", async () => {
     const { POST } = await import("@/app/api/admin/verify-pin/route");
     const res = await POST(pinReq("4821"));
