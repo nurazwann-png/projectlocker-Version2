@@ -79,6 +79,8 @@ model Project {
   securityNotes    String?
   // Hosting and monitoring/care answers from the project form (shape in src/lib/techDetails.ts).
   techDetails      Json?
+  // Who benefits and a one-line impact statement (shape in src/lib/impact.ts).
+  impact           Json?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

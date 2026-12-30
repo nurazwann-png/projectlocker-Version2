@@ -1,4 +1,5 @@
 import type { TechDetails } from "@/lib/techDetails";
+import type { Impact } from "@/lib/impact";
 
 export type ProjectStatus = "Live" | "Maintenance" | "Deprecated";
 
@@ -18,6 +19,7 @@ export interface Project {
   securityMeasures: string[];
   securityNotes: string;
   techDetails: TechDetails;
+  impact: Impact;
   pinned?: boolean;
   createdAt: string;
   updatedAt?: string;

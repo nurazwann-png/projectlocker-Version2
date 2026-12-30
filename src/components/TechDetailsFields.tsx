@@ -2,16 +2,17 @@
 
 import { ICheck } from "./icons";
 import { useT, type TKey } from "@/lib/i18n";
+import { BENEFICIARIES, IMPACT_MAX, type Impact } from "@/lib/impact";
 import {
-  APP_TYPES, BACKUP_OPTIONS, DOMAIN_OPTIONS, HOST_PROVIDERS, MONITORING, UPDATE_OPTIONS, USER_SCALE,
+  APP_TYPES, BACKUP_OPTIONS, DATABASES, DEPLOY_OPTIONS, DOMAIN_OPTIONS, HOST_PROVIDERS, MONITORING, UPDATE_OPTIONS, USER_SCALE,
   type TechDetails,
 } from "@/lib/techDetails";
 
 type Props = { value: TechDetails; onChange: (next: TechDetails) => void };
 
 /** Tick-box chips. `single` lets one stay picked (clicking it again clears it). */
-function Choices<T extends string>({ group, options, picked, single, onPick }: {
-  group: string; options: readonly T[]; picked: T[]; single?: boolean; onPick: (next: T[]) => void;
+function Choices<T extends string>({ group, options, picked, single, onPick, prefix = "td" }: {
+  group: string; prefix?: string; options: readonly T[]; picked: T[]; single?: boolean; onPick: (next: T[]) => void;
 }) {
   const t = useT();
   return (
@@ -22,7 +23,7 @@ function Choices<T extends string>({ group, options, picked, single, onPick }: {
           <button key={o} type="button" role={single ? "radio" : undefined} aria-checked={single ? on : undefined} aria-pressed={single ? undefined : on}
             className={on ? "is-on" : ""}
             onClick={() => onPick(single ? (on ? [] : [o]) : on ? picked.filter((x) => x !== o) : [...picked, o])}>
-            <span className="v-sec-box">{on && <ICheck />}</span>{t(`td.${group}.${o}` as TKey)}
+            <span className="v-sec-box">{on && <ICheck />}</span>{t(`${prefix}.${group}.${o}` as TKey)}
           </button>
         );
       })}
@@ -30,10 +31,10 @@ function Choices<T extends string>({ group, options, picked, single, onPick }: {
   );
 }
 
-function Q({ label, children }: { label: string; children: React.ReactNode }) {
+function Q({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="v-field">
-      <span className="v-label"><span>{label}</span></span>
+      <span className="v-label"><span>{label}</span>{hint && <span className="v-hint">{hint}</span>}</span>
       {children}
     </div>
   );
@@ -56,6 +57,17 @@ export function HostingFields({ value, onChange }: Props) {
       </Q>
       <Q label={t("td.domainQ")}>
         <Choices group="domain" single options={DOMAIN_OPTIONS} picked={value.domain ? [value.domain] : []} onPick={([d]) => onChange({ ...value, domain: d })} />
+      </Q>
+      <Q label={t("td.databaseQ")}>
+        <Choices group="database" single options={DATABASES} picked={value.database ? [value.database] : []}
+          onPick={([d]) => onChange({ ...value, database: d, databaseOther: d === "other" ? value.databaseOther : undefined })} />
+        {value.database === "other" && (
+          <input className="v-input" style={{ marginTop: 8, maxWidth: 320 }} maxLength={60} placeholder={t("td.databaseOtherPh")}
+            value={value.databaseOther ?? ""} onChange={(e) => onChange({ ...value, databaseOther: e.target.value })} />
+        )}
+      </Q>
+      <Q label={t("td.deployQ")}>
+        <Choices group="deploy" single options={DEPLOY_OPTIONS} picked={value.deploy ? [value.deploy] : []} onPick={([d]) => onChange({ ...value, deploy: d })} />
       </Q>
     </>
   );
@@ -81,6 +93,22 @@ export function CareFields({ value, onChange }: Props) {
       </Q>
       <Q label={t("td.usersQ")}>
         <Choices group="users" single options={USER_SCALE} picked={value.users ? [value.users] : []} onPick={([u]) => onChange({ ...value, users: u })} />
+      </Q>
+    </>
+  );
+}
+
+export function ImpactFields({ value, onChange }: { value: Impact; onChange: (next: Impact) => void }) {
+  const t = useT();
+  const statement = value.statement ?? "";
+  return (
+    <>
+      <Q label={t("imp.whoQ")}>
+        <Choices prefix="imp" group="who" options={BENEFICIARIES} picked={value.who ?? []} onPick={(who) => onChange({ ...value, who })} />
+      </Q>
+      <Q label={t("imp.statementQ")} hint={`${statement.length}/${IMPACT_MAX}`}>
+        <textarea className="v-input" rows={2} maxLength={IMPACT_MAX} placeholder={t("imp.statementPh")}
+          value={statement} onChange={(e) => onChange({ ...value, statement: e.target.value })} />
       </Q>
     </>
   );

@@ -9,6 +9,7 @@ import { formatDate, healthColor, healthScore, pad } from "@/lib/projectMeta";
 import { IActivity, IArrowUpRight, ICheck, IEdit, IEye, IGithub, ILock, IPlus, IServer, IShield, ITrophy, IUnlock, IX } from "./icons";
 import type { TKey } from "@/lib/i18n";
 import { hasCare, hasHosting, type TechDetails } from "@/lib/techDetails";
+import { hasImpact } from "@/lib/impact";
 import AchievementForm from "./AchievementForm";
 import AchievementList from "./AchievementList";
 import type { AchievementData } from "@/lib/achievements";
@@ -61,11 +62,14 @@ function TechRows({ rows }: { rows: [string, string | undefined][] }) {
 function techSections(d: TechDetails, t: (k: TKey) => string) {
   const label = (group: string, ids?: string[]) => (ids?.length ? ids.map((id) => t(`td.${group}.${id}` as TKey)).join(" · ") : undefined);
   const host = d.host === "other" ? d.hostOther || t("td.host.other") : label("host", d.host ? [d.host] : []);
+  const db = d.database === "other" ? d.databaseOther || t("td.database.other") : label("database", d.database ? [d.database] : []);
   return {
     hosting: [
       [t("td.hostQ"), host],
       [t("td.appTypesQ"), label("appTypes", d.appTypes)],
       [t("td.domainQ"), label("domain", d.domain ? [d.domain] : [])],
+      [t("td.databaseQ"), db],
+      [t("td.deployQ"), label("deploy", d.deploy ? [d.deploy] : [])],
     ] as [string, string | undefined][],
     care: [
       [t("td.monitoringQ"), label("monitoring", d.monitoring)],
@@ -254,6 +258,18 @@ export default function ProjectDetailModal({
             <h2 id="pd-title" className="v-dossier-title">{project.name}</h2>
           </div>
           <p className="v-dossier-desc">{project.description}</p>
+
+          {hasImpact(project.impact) && (
+            <div className="v-impact">
+              <span className="v-eyebrow">{t("detail.impact")}</span>
+              {project.impact.statement && <p className="v-impact-text">{project.impact.statement}</p>}
+              {(project.impact.who?.length ?? 0) > 0 && (
+                <div className="v-impact-who">
+                  {project.impact.who!.map((w) => <span key={w} className="ach-tag">{t(`imp.who.${w}` as TKey)}</span>)}
+                </div>
+              )}
+            </div>
+          )}
 
           {(liveUrl || (!readOnly && repoUrl) || canManageAchievements) && (
             <div style={{ display: "flex", gap: 8, marginTop: 22, flexWrap: "wrap" }}>

@@ -5,6 +5,7 @@ import { useSession } from "@/lib/session";
 import type { Project, ProjectFormData } from "@/types/project";
 import { cleanMeasures } from "@/lib/security";
 import { cleanTechDetails } from "@/lib/techDetails";
+import { cleanImpact } from "@/lib/impact";
 
 export type StorageMode = "loading" | "local" | "cloud";
 
@@ -36,6 +37,7 @@ function normalise(row: Record<string, unknown>, features: Record<string, string
     securityMeasures: cleanMeasures(row.securityMeasures),
     securityNotes: (row.securityNotes as string) ?? "",
     techDetails: cleanTechDetails(row.techDetails),
+    impact: cleanImpact(row.impact),
     createdAt: row.createdAt as string,
     updatedAt: row.updatedAt as string | undefined,
   };
@@ -56,6 +58,7 @@ function toPayload(data: Partial<ProjectFormData>) {
     securityMeasures: cleanMeasures(data.securityMeasures),
     securityNotes: (data.securityNotes ?? "").slice(0, 1000),
     techDetails: cleanTechDetails(data.techDetails),
+    impact: cleanImpact(data.impact),
   };
 }
 
@@ -98,6 +101,7 @@ function newLocalProject(data: ProjectFormData): Project {
     securityMeasures: data.securityMeasures ?? [],
     securityNotes: data.securityNotes ?? "",
     techDetails: data.techDetails ?? {},
+    impact: data.impact ?? {},
     createdAt: new Date().toISOString(),
   };
 }

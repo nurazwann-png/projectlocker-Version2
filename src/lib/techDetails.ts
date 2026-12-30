@@ -4,6 +4,8 @@
  */
 export const HOST_PROVIDERS = ["vercel", "netlify", "gcp", "aws", "azure", "firebase", "githubPages", "govServer", "other"] as const;
 export const APP_TYPES = ["webApp", "staticSite", "pwa", "mobileApp"] as const;
+export const DATABASES = ["postgres", "mysql", "firebase", "supabase", "mongodb", "sheets", "none", "other"] as const;
+export const DEPLOY_OPTIONS = ["auto", "manual"] as const;
 export const DOMAIN_OPTIONS = ["custom", "provider"] as const;
 export const MONITORING = ["userReports", "analytics", "uptime", "errorTracking", "serverLogs", "none"] as const;
 export const BACKUP_OPTIONS = ["auto", "manual", "none"] as const;
@@ -15,6 +17,9 @@ export interface TechDetails {
   hostOther?: string;
   appTypes?: (typeof APP_TYPES)[number][];
   domain?: (typeof DOMAIN_OPTIONS)[number];
+  database?: (typeof DATABASES)[number];
+  databaseOther?: string;
+  deploy?: (typeof DEPLOY_OPTIONS)[number];
   monitoring?: (typeof MONITORING)[number][];
   backup?: (typeof BACKUP_OPTIONS)[number];
   updates?: (typeof UPDATE_OPTIONS)[number];
@@ -35,6 +40,9 @@ export function cleanTechDetails(value: unknown): TechDetails {
     hostOther: host === "other" && typeof v.hostOther === "string" ? v.hostOther.trim().slice(0, 60) : undefined,
     appTypes: many(APP_TYPES, v.appTypes),
     domain: one(DOMAIN_OPTIONS, v.domain),
+    database: one(DATABASES, v.database),
+    databaseOther: v.database === "other" && typeof v.databaseOther === "string" ? v.databaseOther.trim().slice(0, 60) : undefined,
+    deploy: one(DEPLOY_OPTIONS, v.deploy),
     monitoring: many(MONITORING, v.monitoring),
     backup: one(BACKUP_OPTIONS, v.backup),
     updates: one(UPDATE_OPTIONS, v.updates),
@@ -45,5 +53,5 @@ export function cleanTechDetails(value: unknown): TechDetails {
   return out;
 }
 
-export const hasHosting = (d?: TechDetails) => !!d && !!(d.host || d.appTypes?.length || d.domain);
+export const hasHosting = (d?: TechDetails) => !!d && !!(d.host || d.appTypes?.length || d.domain || d.database || d.deploy);
 export const hasCare = (d?: TechDetails) => !!d && !!(d.monitoring?.length || d.backup || d.updates || d.users);

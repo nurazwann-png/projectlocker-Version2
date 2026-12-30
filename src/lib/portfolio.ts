@@ -28,7 +28,7 @@ export async function loadPublicProjects(userId: string) {
     select: {
       id: true, title: true, description: true, status: true,
       liveUrl: true, techStack: true, tags: true,
-      deploymentDate: true, coverImage: true, pinned: true, securityMeasures: true, techDetails: true,
+      deploymentDate: true, coverImage: true, pinned: true, securityMeasures: true, techDetails: true, impact: true,
       notesLocked: true, notes: true,
       createdAt: true, updatedAt: true,
     },

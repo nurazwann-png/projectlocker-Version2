@@ -1116,3 +1116,8 @@ html[data-vlite] .lx-reveal { opacity: 1; transform: none; filter: none; transit
 .v-tech-rows > div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--v-line-2); background: var(--v-panel); }
 .v-tech-rows dt { font: 500 11px var(--v-mono); letter-spacing: .04em; color: var(--v-faint); text-transform: uppercase; }
 .v-tech-rows dd { margin: 0; font-size: 14px; color: var(--v-text); }
+
+/* ── Impact ── */
+.v-impact { margin-top: 18px; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(var(--v-c1-rgb),0.3); border-left: 4px solid var(--v-c1); background: rgba(var(--v-c1-rgb),0.06); }
+.v-impact-text { margin: 6px 0 0; font-size: 16px; font-weight: 500; line-height: 1.5; color: var(--v-text); }
+.v-impact-who { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
