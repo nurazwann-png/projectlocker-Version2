@@ -287,7 +287,7 @@ export function MembersPanel({ pin, onChange }: { pin?: string; onChange: () => 
               <div className="ax-sub" style={{ marginTop: 3 }}>{m.email}</div>
               <div className="ax-member-facts">
                 <span>Joined {ago(m.createdAt)}</span>
-                <span>Last sign-in {ago(m.lastLoginAt)}</span>
+                <span title="Sign-ins are recorded from 30 Dec 2026">Last sign-in {m.lastLoginAt ? ago(m.lastLoginAt) : "not recorded yet"}</span>
                 <span>{m.projects} project{m.projects !== 1 ? "s" : ""}</span>
                 <span>{m.achievements} award{m.achievements !== 1 ? "s" : ""}</span>
                 <span>{m.activeLinks} share link{m.activeLinks !== 1 ? "s" : ""}</span>

@@ -1526,7 +1526,8 @@ export function useT(): Translate {
   const { appearance } = useAppearance();
   const lang = appearance.lang;
   return useCallback<Translate>((key, vars) => {
-    let s = (lang === "ms" ? DICTS.ms[key] : undefined) ?? en[key];
+    // A missing label falls back to its key, so it can never crash a page
+    let s: string = (lang === "ms" ? DICTS.ms[key] : undefined) ?? en[key] ?? key;
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
     return s;
   }, [lang]);
