@@ -30,7 +30,16 @@ export function parseAchievement(body: Record<string, unknown>, userId: string):
     if (!pathname.startsWith(`${userId}/achievements/`) || !url.includes(pathname)) return { error: "files" };
     if (!ACHIEVEMENT_FILE_TYPES[contentType] || !(size > 0 && size <= maxBytesFor(contentType))) return { error: "files" };
     const caption = typeof f?.caption === "string" ? f.caption.trim().slice(0, 200) || null : null;
-    files.push({ url, pathname, contentType, size, caption, name: String(f?.name ?? "fail").slice(0, 200) });
+    // The thumbnail must also be this user's own upload
+    let thumbUrl: string | null = null;
+    if (typeof f?.thumbUrl === "string" && f.thumbUrl) {
+      try {
+        const u = new URL(f.thumbUrl);
+        if (!u.host.endsWith(".public.blob.vercel-storage.com") || !decodeURIComponent(u.pathname).startsWith(`/${userId}/achievements/`)) return { error: "files" };
+        thumbUrl = u.toString();
+      } catch { return { error: "files" }; }
+    }
+    files.push({ url, pathname, contentType, size, caption, thumbUrl, name: String(f?.name ?? "fail").slice(0, 200) });
   }
   return { title, award, year, level, files };
 }

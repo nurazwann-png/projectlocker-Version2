@@ -8,6 +8,7 @@ import {
   MAX_FILES, formatBytes, isImage, maxBytesFor, type AchievementData, type AchievementFileData,
 } from "@/lib/achievements";
 import { useSession } from "@/lib/session";
+import { shrinkImage } from "@/lib/shrinkImage";
 import { useT, type TKey } from "@/lib/i18n";
 import { IFile, IUpload, IX } from "./icons";
 
@@ -62,15 +63,22 @@ export default function AchievementForm({ projectId, initial, onClose, onSaved }
       if (file.size > maxBytesFor(file.type)) { setItems((l) => [...l, { ...base, state: "error", reason: "ach.tooBig" }]); continue; }
       room -= 1;
       setItems((l) => [...l, { ...base, state: "uploading", progress: 0 }]);
-      upload(`${user?.id}/achievements/${safeName(file.name)}`, file, {
+      const put = (f: File, onProgress?: (p: number) => void) => upload(`${user?.id}/achievements/${safeName(f.name)}`, f, {
         access: "public",
         handleUploadUrl: "/api/upload/achievement",
-        contentType: file.type,
-        multipart: file.size > 8 * 1024 * 1024,
-        onUploadProgress: ({ percentage }) => patch(key, { ...base, state: "uploading", progress: percentage }),
-      })
-        .then((blob) => patch(key, { key, state: "done", file: { url: blob.url, pathname: blob.pathname, name: file.name, contentType: file.type, size: file.size } }))
-        .catch(() => patch(key, { ...base, state: "error", reason: "ach.uploadFailed" }));
+        contentType: f.type,
+        multipart: f.size > 8 * 1024 * 1024,
+        onUploadProgress: onProgress ? ({ percentage }) => onProgress(percentage) : undefined,
+      });
+      // Photos are shrunk in the browser first (and get a small thumbnail); other files go as they are
+      (async () => {
+        const { photo, thumb } = await shrinkImage(file);
+        const [blob, small] = await Promise.all([
+          put(photo, (p) => patch(key, { ...base, state: "uploading", progress: p })),
+          thumb ? put(thumb).catch(() => null) : Promise.resolve(null),
+        ]);
+        patch(key, { key, state: "done", file: { url: blob.url, pathname: blob.pathname, name: photo.name, contentType: photo.type, size: photo.size, thumbUrl: small?.url ?? null } });
+      })().catch(() => patch(key, { ...base, state: "error", reason: "ach.uploadFailed" }));
     }
   }
 
@@ -164,7 +172,7 @@ export default function AchievementForm({ projectId, initial, onClose, onSaved }
                   return (
                     <li key={i.key} className={`ach-file is-${i.state}`}>
                       {i.state === "done" && isImage(i.file.contentType)
-                        ? <img src={i.file.url} alt="" className="ach-thumb" />
+                        ? <img src={i.file.thumbUrl || i.file.url} alt="" className="ach-thumb" />
                         : <span className="ach-thumb ach-thumb-icon"><IFile /></span>}
                       <span className="ach-file-main">
                         <span className="ach-file-name">{name}</span>

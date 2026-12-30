@@ -132,6 +132,8 @@ model AchievementFile {
   size          Int
   // Shown under the picture/video on the Evidence page; empty means "use the project name".
   caption       String?
+  // Small copy of a photo for cards and strips; null for older uploads and non-photos.
+  thumbUrl      String?
   createdAt     DateTime    @default(now())
 
   @@index([achievementId])

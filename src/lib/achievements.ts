@@ -32,6 +32,8 @@ export interface AchievementFileData {
   contentType: string;
   size: number;
   caption?: string | null;
+  /** Small copy of a photo for cards and strips (photos uploaded before this have none). */
+  thumbUrl?: string | null;
 }
 
 export interface AchievementData {

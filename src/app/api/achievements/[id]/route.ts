@@ -33,7 +33,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     },
     include: { files: { orderBy: { createdAt: "asc" } } },
   });
-  if (removed.length) await del(removed.map((f) => f.url)).catch(() => {});
+  if (removed.length) await del(removed.flatMap((f) => [f.url, ...(f.thumbUrl ? [f.thumbUrl] : [])])).catch(() => {});
   return NextResponse.json(updated);
 }
 
@@ -45,6 +45,6 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   await prisma.achievement.delete({ where: { id } });
-  if (existing.files.length) await del(existing.files.map((f) => f.url)).catch(() => {});
+  if (existing.files.length) await del(existing.files.flatMap((f) => [f.url, ...(f.thumbUrl ? [f.thumbUrl] : [])])).catch(() => {});
   return new NextResponse(null, { status: 204 });
 }

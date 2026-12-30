@@ -77,7 +77,7 @@ export default function AchievementList({ projectName, items, onClose, onAdd, on
                           <div key={f.url} className="ach-gallery-video"><video src={f.url} controls preload="metadata" /></div>
                         ) : (
                           <a key={f.url} href={f.url} target="_blank" rel="noopener noreferrer" title={f.name}>
-                            <img src={f.url} alt={f.caption || f.name} loading="lazy" />
+                            <img src={f.thumbUrl || f.url} alt={f.caption || f.name} loading="lazy" />
                           </a>
                         ))}
                       </div>

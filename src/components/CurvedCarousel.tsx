@@ -7,6 +7,8 @@ export interface CarouselItem {
   src: string;
   label: string;
   video?: boolean;
+  /** Small copy for the thumbnail strip and the blurred fill. */
+  thumb?: string;
 }
 
 const STEP = 24; // degrees between panels around the (inside of the) cylinder
@@ -194,7 +196,11 @@ export default function CurvedCarousel({ items, focus, onFocus, onOpen, labels, 
                     ? <><video key="live" src={it.src} muted autoPlay loop playsInline preload="auto" /><span className="cc-play is-corner">▶</span></>
                     : <><video key="still" src={`${it.src}#t=0.5`} muted preload="metadata" playsInline /><span className="cc-play">▶</span></>
                 ) : (
-                  <img src={it.src} alt="" loading="lazy" draggable={false} />
+                  // The whole photo, never cropped; a blurred copy fills the rest of the card
+                  <>
+                    <img className="cc-fill" src={it.thumb || it.src} alt="" aria-hidden loading="lazy" draggable={false} />
+                    <img className="cc-photo" src={it.src} alt="" loading="lazy" draggable={false} />
+                  </>
                 )}
                 {isFocus && <span className="cc-glare" aria-hidden />}
                 {isFocus && playing && n > 1 && (
@@ -226,7 +232,7 @@ export default function CurvedCarousel({ items, focus, onFocus, onOpen, labels, 
             <button key={it.key} type="button" aria-current={i === focus} aria-label={`${labels.goTo} ${i + 1}: ${it.label}`} title={it.label} onClick={() => pick(i)}>
               {!useDots && (it.video
                 ? <><video src={`${it.src}#t=0.5`} muted preload="metadata" playsInline /><span className="cc-thumb-play">▶</span></>
-                : <img src={it.src} alt="" loading="lazy" draggable={false} />)}
+                : <img src={it.thumb || it.src} alt="" loading="lazy" draggable={false} />)}
             </button>
           ))}
         </div>

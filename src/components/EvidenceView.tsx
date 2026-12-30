@@ -159,7 +159,7 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
         )}
         <CurvedCarousel
           key={`${which}|${project}|${kind}|${award}`}
-          items={list.map((i) => ({ key: i.file.id, src: i.file.url, label: captionOf(i), video: which === "video" }))}
+          items={list.map((i) => ({ key: i.file.id, src: i.file.url, thumb: i.file.thumbUrl ?? undefined, label: captionOf(i), video: which === "video" }))}
           focus={at}
           onFocus={setFocusAt}
           onOpen={(n) => setViewer({ list, start: n })}
@@ -251,7 +251,7 @@ export default function EvidenceView({ projectIds, onOpenProject }: {
                 <div className="ev-media"><video src={i.file.url} controls preload="metadata" /></div>
               ) : (
                 <button type="button" className="ev-media" onClick={() => setViewer({ list: media, start: n })} aria-label={captionOf(i)}>
-                  <img src={i.file.url} alt={captionOf(i)} loading="lazy" />
+                  <img src={i.file.thumbUrl || i.file.url} alt={captionOf(i)} loading="lazy" />
                 </button>
               )}
               <figcaption>
@@ -339,7 +339,7 @@ function Ambient({ item }: { item: Item }) {
     <div className="ev-ambient" aria-hidden>
       {isVideo(item.file.contentType)
         ? <video key={item.file.id} src={`${item.file.url}#t=0.5`} muted preload="metadata" playsInline />
-        : <img key={item.file.id} src={item.file.url} alt="" />}
+        : <img key={item.file.id} src={item.file.thumbUrl || item.file.url} alt="" />}
     </div>
   );
 }
@@ -382,7 +382,7 @@ function ShowMode({ items, captionOf, meta, onClose }: {
       <button type="button" className="ev-show-close" onClick={onClose}>{t("ev.exitShow")} <IX /></button>
       <div className="ev-show-stage">
         <CurvedCarousel
-          items={items.map((i) => ({ key: i.file.id, src: i.file.url, label: captionOf(i), video: isVideo(i.file.contentType) }))}
+          items={items.map((i) => ({ key: i.file.id, src: i.file.url, thumb: i.file.thumbUrl ?? undefined, label: captionOf(i), video: isVideo(i.file.contentType) }))}
           focus={at}
           onFocus={setAt}
           onOpen={() => {}}

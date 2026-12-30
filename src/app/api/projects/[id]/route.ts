@@ -29,11 +29,11 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   // Achievements belong to the project: remove them and their stored files too.
-  const files = await prisma.achievementFile.findMany({ where: { achievement: { projectId: id } }, select: { url: true } });
+  const files = await prisma.achievementFile.findMany({ where: { achievement: { projectId: id } }, select: { url: true, thumbUrl: true } });
   await prisma.$transaction([
     prisma.achievement.deleteMany({ where: { projectId: id } }),
     prisma.project.delete({ where: { id } }),
   ]);
-  if (files.length) await del(files.map((f) => f.url)).catch(() => {});
+  if (files.length) await del(files.flatMap((f) => [f.url, ...(f.thumbUrl ? [f.thumbUrl] : [])])).catch(() => {});
   return new NextResponse(null, { status: 204 });
 }
